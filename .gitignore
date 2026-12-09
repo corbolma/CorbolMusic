@@ -1,0 +1,4 @@
+# Binari compilati
+*.exe
+dist/
+*.pdb

@@ -1,0 +1,28 @@
+X:1
+T:Valzer malinconico
+C:CorbolMusic AI
+M:3/4
+L:1/8
+Q:1/4=120
+V:1 name="Pianoforte (destra)" clef=treble
+V:2 name="Pianoforte (sinistra)" clef=bass
+V:3 name="Violoncello" clef=bass
+K:Am
+V:1
+%%MIDI program 0
+|: !mp!"Am"e4 c2 | "Am"A4 B2 | "Dm"c2 d2 f2 | "E7"e4 ^G2 |
+"Am"A2 c2 e2 | "F"a4 f2 | "Dm"d2 c2 "E7"B2 | "Am"A6 :|
+|: !mf!"F"c2 f2 a2 | "G"g4 d2 | "C"e2 g2 c'2 | "E7"b4 ^g2 |
+"Am"a2 e2 c2 | "Dm"d2 f2 a2 | "E7"e2 ^g2 b2 | "Am"a6 :|
+V:2
+%%MIDI program 0
+|: !mp!A,,2 [E,A,C]2 [E,A,C]2 | E,,2 [E,A,C]2 [E,A,C]2 | D,,2 [F,A,D]2 [F,A,D]2 | E,,2 [^G,B,D]2 [^G,B,D]2 |
+A,,2 [E,A,C]2 [E,A,C]2 | F,,2 [F,A,C]2 [F,A,C]2 | D,,2 [F,A,D]2 [E,^G,B,]2 | A,,2 [E,A,C]2 z2 :|
+|: !mf!F,,2 [F,A,C]2 [F,A,C]2 | G,,2 [G,B,D]2 [G,B,D]2 | C,2 [E,G,C]2 [E,G,C]2 | E,,2 [^G,B,D]2 [^G,B,D]2 |
+A,,2 [E,A,C]2 [E,A,C]2 | D,,2 [F,A,D]2 [F,A,D]2 | E,,2 [^G,B,D]2 [^G,B,D]2 | A,,2 [E,A,C]2 z2 :|
+V:3
+%%MIDI program 42
+|: !mp!A,4 B,2 | C4 B,2 | A,4 F,2 | ^G,4 E,2 |
+A,4 C2 | C4 A,2 | F,2 A,2 ^G,2 | A,6 :|
+|: !mf!A,4 C2 | B,4 G,2 | G,2 C2 E2 | D4 B,2 |
+C4 E2 | F4 D2 | B,4 ^G,2 | A,6 :|

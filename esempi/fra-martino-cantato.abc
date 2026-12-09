@@ -1,0 +1,20 @@
+X:1
+T:Fra Martino
+C:Tradizionale
+M:4/4
+L:1/4
+Q:1/4=100
+V:1 name="Voce" clef=treble
+V:2 name="Piano" clef=bass
+K:C
+V:1
+%%MIDI program 53
+|: !mf!C D E C | C D E C | E F G2 | E F G2 :|
+w: Fra Mar-ti-no, cam-pa-na-ro, dor-mi tu? dor-mi tu?
+w: Sve-glia-ti su, sve-glia-ti su, è mat-tin! è mat-tin!
+(G/A/G/F/) E C | (G/A/G/F/) E C | C G, C2- | C2 z2 |]
+w: Suo_ _ _-na le cam-pa_ _ _-ne, din don dan_
+V:2
+%%MIDI program 0
+|: C,2 G,,2 | C,2 G,,2 | C,2 G,,2 | C,2 G,,2 :|
+C,2 G,,2 | C,2 G,,2 | C,2 G,,2 | C,4 |]
