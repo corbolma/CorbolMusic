@@ -391,7 +391,8 @@ namespace CorbolMusic
     // Impostazioni in %APPDATA%\CorbolMusic\settings.txt, righe "chiave=valore".
     static class Settings
     {
-        static readonly string Path_ = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CorbolMusic", "settings.txt");
+        public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CorbolMusic");
+        static readonly string Path_ = Path.Combine(Dir, "settings.txt");
         static readonly Dictionary<string, string> values = new Dictionary<string, string>();
 
         public static void Load()
@@ -826,12 +827,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             wiki.Click += delegate { Updater.OpenUrl(AppVersion.RepoUrl + "/wiki"); };
             bMore.DropDownItems.Add(wiki);
             var about = new ToolStripMenuItem(L.T("Informazioni su CorbolMusic", "About CorbolMusic"));
-            about.Click += delegate
-            {
-                MessageBox.Show(this, "CorbolMusic " + AppVersion.Text + "\n" +
-                    L.T("Comporre musica con l'IA: spartito, riproduzione MIDI, notazione ABC.", "Compose music with AI: score, MIDI playback, ABC notation.") + "\n\n" + AppVersion.Copyright,
-                    "CorbolMusic", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            };
+            about.Click += delegate { AboutForm.ShowFor(this, Icon); };
             bMore.DropDownItems.Add(about);
         }
 
@@ -1999,6 +1995,99 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
                 }
                 catch (InvalidOperationException) { }
             });
+        }
+    }
+
+    // Finestra "Informazioni", come quella di CorbolPrompt e CorbolPad
+    class AboutForm : Form
+    {
+        public static void ShowFor(IWin32Window owner, Icon icon)
+        {
+            using (var f = new AboutForm(icon)) f.ShowDialog(owner);
+        }
+
+        // Le immagini in corbolmusic.ico sono PNG: si legge direttamente quella della misura voluta
+        static Image IconImage(int px)
+        {
+            try
+            {
+                using (var st = typeof(AboutForm).Assembly.GetManifestResourceStream("CorbolMusic.corbolmusic.ico"))
+                using (var ms = new MemoryStream())
+                {
+                    st.CopyTo(ms);
+                    byte[] d = ms.ToArray();
+                    int n = BitConverter.ToUInt16(d, 4);
+                    for (int i = 0; i < n; i++)
+                    {
+                        int e = 6 + 16 * i;
+                        if (d[e] != px) continue;
+                        int size = BitConverter.ToInt32(d, e + 8), off = BitConverter.ToInt32(d, e + 12);
+                        using (var img = Image.FromStream(new MemoryStream(d, off, size))) return new Bitmap(img);
+                    }
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        static void Open(string target)
+        {
+            try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); } catch { }
+        }
+
+        AboutForm(Icon icon)
+        {
+            Text = L.T("Informazioni su CorbolMusic", "About CorbolMusic");
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = MinimizeBox = false; ShowInTaskbar = false;
+            StartPosition = FormStartPosition.CenterParent;
+            AutoScaleDimensions = new SizeF(96f, 96f); AutoScaleMode = AutoScaleMode.Dpi;
+            Font = new Font("Segoe UI", 9f);
+            BackColor = Color.White;
+            ClientSize = new Size(400, 220);
+            if (icon != null) Icon = icon;
+
+            var accent = Color.FromArgb(124, 58, 237);
+            var pic = new PictureBox { Location = new Point(20, 20), Size = new Size(48, 48), SizeMode = PictureBoxSizeMode.Zoom };
+            pic.Image = IconImage(64) ?? (icon != null ? icon.ToBitmap() : null);
+            var title = new Label { Text = "CorbolMusic " + AppVersion.Text, AutoSize = true, Location = new Point(82, 18), Font = new Font("Segoe UI Semibold", 14f) };
+            var desc = new Label
+            {
+                Text = L.T("Comporre musica con l'IA, vedere lo spartito, ascoltarlo e imparare a suonarlo",
+                           "Compose music with AI, see the score, listen to it and learn to play it"),
+                AutoSize = true, MaximumSize = new Size(300, 0), Location = new Point(84, 50), ForeColor = Color.DimGray
+            };
+            var author = new Label { Text = "© 2026 " + AppVersion.Author, AutoSize = true, Location = new Point(84, 90) };
+            string lic = L.T("Licenza MIT", "MIT License");
+            var repo = new LinkLabel
+            {
+                Text = lic + "  ·  GitHub", AutoSize = true, Location = new Point(84, 112),
+                LinkColor = accent, ActiveLinkColor = accent, LinkBehavior = LinkBehavior.HoverUnderline
+            };
+            repo.Links.Clear();
+            repo.Links.Add(0, lic.Length, AppVersion.RepoUrl + "/blob/main/LICENSE");
+            repo.Links.Add(lic.Length + 5, 6, AppVersion.RepoUrl);
+            repo.LinkClicked += (s, e) => Open((string)e.Link.LinkData);
+            string folder = L.T("Cartella delle impostazioni", "Settings folder");
+            var links = new LinkLabel
+            {
+                Text = folder, AutoSize = true, Location = new Point(84, 112),
+                LinkColor = accent, ActiveLinkColor = accent, LinkBehavior = LinkBehavior.HoverUnderline
+            };
+            links.LinkClicked += delegate { try { Directory.CreateDirectory(Settings.Dir); } catch { } Open(Settings.Dir); };
+
+            var ok = new Button { Text = "OK", Size = new Size(90, 30), DialogResult = DialogResult.OK };
+            AcceptButton = CancelButton = ok;
+            Controls.AddRange(new Control[] { pic, title, desc, author, repo, links, ok });
+
+            Load += delegate
+            {
+                author.Top = desc.Bottom + 14;
+                repo.Top = author.Bottom + 4;
+                links.Top = repo.Bottom + 4;
+                ok.Location = new Point(ClientSize.Width - 16 - ok.Width, links.Bottom + 16);
+                ClientSize = new Size(ClientSize.Width, ok.Bottom + 14);
+            };
         }
     }
 }

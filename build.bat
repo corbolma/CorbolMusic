@@ -15,7 +15,7 @@ if /i "%1"=="cli" (set TARGET=exe& set OUT=CorbolMusic-cli.exe)
 rem Icona dell'exe (e quindi della finestra): la genera make-icon.ps1 se manca
 set ICON=
 if not exist corbolmusic.ico powershell -NoProfile -ExecutionPolicy Bypass -File make-icon.ps1
-if exist corbolmusic.ico set ICON=/win32icon:corbolmusic.ico
+if exist corbolmusic.ico set ICON=/win32icon:corbolmusic.ico /resource:corbolmusic.ico,CorbolMusic.corbolmusic.ico
 "%CSC%" /nologo /codepage:65001 /target:%TARGET% /optimize+ /out:%OUT% %ICON% ^
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll ^
   /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Xml.dll /r:System.Xml.Linq.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll ^
