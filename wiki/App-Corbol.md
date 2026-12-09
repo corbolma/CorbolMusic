@@ -10,6 +10,7 @@ Il collegamento c'è da queste versioni: **CorbolImg 1.9.0**, **CorbolIp 1.13.0*
 | CorbolPad | *File → Apri in* | apre il file della scheda in un'altra app Corbol; uno spartito ABC va in CorbolMusic |
 | CorbolPrompt | menu ⋯ → *Apri la cartella in* | apre la cartella della scheda in un'altra app (CorbolImg, ...) |
 | CorbolImg | tasto destro sull'immagine → *Apri in* | apre l'immagine in un'altra app |
+| CorbolMusic | tasto destro sulla scheda o sullo spartito → *Manda a* | manda il brano a un'altra app: il file `.abc` se è salvato, altrimenti il testo ABC (CorbolPad lo apre in una scheda nuova) |
 | CorbolSys, CorbolIp, CorbolMusic | menu → *App Corbol* | avvia le altre app Corbol o le porta davanti |
 
 Nell'elenco compaiono solo le app installate che sanno aprire quel file. Se l'app è già aperta, il file si apre lì (in una scheda nuova); se è chiusa, si avvia.

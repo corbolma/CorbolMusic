@@ -10,6 +10,7 @@ The link is available from these versions: **CorbolImg 1.9.0**, **CorbolIp 1.13.
 | CorbolPad | *File → Open in* | opens the tab's file in another Corbol app; an ABC score goes to CorbolMusic |
 | CorbolPrompt | ⋯ menu → *Open the folder in* | opens the tab's folder in another app (CorbolImg, ...) |
 | CorbolImg | right-click the image → *Open in* | opens the image in another app |
+| CorbolMusic | right-click the tab or the score → *Send to* | sends the tune to another app: the `.abc` file if it is saved, otherwise the ABC text (CorbolPad opens it in a new tab) |
 | CorbolSys, CorbolIp, CorbolMusic | menu → *Corbol apps* | starts the other Corbol apps or brings them to the front |
 
 The list shows only the installed apps that can open that file. If the app is already open, the file opens there (in a new tab); if it is closed, it starts.
