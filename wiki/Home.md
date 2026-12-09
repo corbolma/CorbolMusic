@@ -24,6 +24,7 @@ Interfaccia in **italiano e inglese**. Licenza **MIT**.
 - [[Guida utente|Guida-utente]]: spartito, suono, modifica, registrazione, importare ed esportare, tasti
 - [[Assistente IA|Assistente-IA]]: cosa chiedere, le sezioni, i servizi, cosa viene mandato
 - [[Lezioni]]: imparare a suonare il brano, con il maestro AI
+- [[App Corbol|App-Corbol]]: come lavora insieme alle altre app Corbol
 - [[Notazione ABC|Notazione-ABC]]: il formato del brano, con esempi
 - [[Domande frequenti|Domande-frequenti]]: SmartScreen, suono, latenza, microfono...
 - [[Compilare e rilasciare|Compilare-e-rilasciare]]: per chi vuole modificare il codice

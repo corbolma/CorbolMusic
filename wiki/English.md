@@ -24,6 +24,7 @@ Interface in **Italian and English**. **MIT** license.
 - [[User guide|User-guide]]: score, sound, editing, recording, import and export, keys
 - [[AI assistant|AI-assistant]]: what to ask, sections, services, what is sent
 - [[Lessons]]: learn to play the tune, with the AI teacher
+- [[Corbol apps|Corbol-apps]]: how it works with the other Corbol apps
 - [[ABC notation|ABC-notation]]: the tune format, with examples
 - [[FAQ]]: SmartScreen, sound, latency, microphone...
 - [[Building and releasing|Building-and-releasing]]: for those who want to change the code
