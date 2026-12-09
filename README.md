@@ -54,4 +54,16 @@ Scarica `CorbolMusic-Setup-X.Y.Z.exe` dalla pagina [Releases](https://github.com
 
 Compose music with AI, see the score and listen to it. Several tunes open at once in tabs, as in CorbolPad (Ctrl+N, Ctrl+O, Ctrl+Tab, Ctrl+W), each with its own versions and conversation; open files come back next time. Ask the assistant (Claude Code, Claude API or any OpenAI-compatible service) in writing or by voice (Windows voice typing, Win+H). With Claude Code you can pick which account to use (one configuration folder per login, `CLAUDE_CONFIG_DIR`); the email of the account in use is shown next to the service. The tune is ABC notation: CorbolMusic draws it as a multi-staff score and plays it with a built-in SoundFont synth (GeneralUser GS, downloaded on first use, or your own `.sf2`; WASAPI output) or any MIDI output, highlighting the notes as they play. Click anywhere on the score to place the cursor and play from there (double-click, or Space). Select a note, a bar or several bars of some voices: edit the notes with the mouse or the keyboard, or ask the assistant, which then changes only that section while the app checks that everything else is untouched. Import MIDI and MusicXML files as ABC tunes (quantized, with triplets; one-track piano split into two hands), or open an MP3/MPEG/M4A as a backing track: slow it down without changing pitch, loop an A-B section, and mark bar 1 so it plays along with the score and the “In time” lesson. Play live and record from a MIDI keyboard, the on-screen keyboard or the PC keys (count-in, metronome, quantization, key detection), then let the AI continue or harmonize it. Sung lyrics in ABC `w:` lines are drawn under the staff and exported to MusicXML and MIDI, ready for a singing synthesizer. Download the score as PDF (A4, vector), MusicXML (MuseScore, Sibelius, Finale, Dorico), PNG or ABC, print it, or export the sound as `.wav` and `.mid`. Build with `build.bat` (no SDK needed).
 
+## App Corbol / Corbol apps
+Le app Corbol installate sullo stesso PC lavorano insieme: si aprono l'una con l'altra file e testi e si mandano comandi ([come funziona](https://github.com/corbolma/CorbolMusic/wiki/App-Corbol)).
+The Corbol apps installed on the same PC work together: they open files and text in each other and exchange commands ([how it works](https://github.com/corbolma/CorbolMusic/wiki/Corbol-apps)).
+
+| App | Italiano | English |
+|---|---|---|
+| [CorbolImg](https://github.com/corbolma/CorbolImg) | Visualizzatore di immagini con convertitore integrato | Image viewer with a built-in converter |
+| [CorbolIp](https://github.com/corbolma/CorbolIp) | Widget della rete: IP, DNS, velocità, Wi-Fi, VPN | Network widget: IP, DNS, speed, Wi-Fi, VPN |
+| [CorbolPad](https://github.com/corbolma/CorbolPad) | Blocco note a schede, veloce anche con file grandi | Tabbed notepad, fast even with large files |
+| [CorbolPrompt](https://github.com/corbolma/CorbolPrompt) | Terminale a schede con assistente IA e Lisp | Tabbed terminal with an AI assistant and Lisp |
+| [CorbolSys](https://github.com/corbolma/CorbolSys) | Monitor del sistema: CPU, RAM, GPU, dischi, rete | System monitor: CPU, RAM, GPU, disks, network |
+
 MIT License - Copyright © 2026 Mauro Corboli
