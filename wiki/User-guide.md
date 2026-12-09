@@ -82,3 +82,5 @@ A bar above the score with the waveform. ▶ plays it; **speed** goes from 50% t
 
 ## Corbol apps
 **⋯ → Corbol apps** starts the other installed Corbol apps. They can send CorbolMusic an `.abc` file to open or ABC text to put in a new tab.
+
+The other way round, **Send to** (right-click the tab or the score) sends the tune to another installed Corbol app: if it is saved and unchanged the `.abc` file goes (CorbolPad opens it, CorbolFile shows its folder), otherwise the ABC text, for example into a new CorbolPad tab. Only the installed apps that can receive the tune are listed.

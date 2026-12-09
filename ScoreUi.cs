@@ -230,6 +230,8 @@ namespace CorbolMusic
                     L.T("Canc", "Del"), DeleteNotes));
             }
             add(new ToolStripSeparator());
+            add(SendToMenu(cur));   // tutto il brano: una sezione da sola non è un brano ABC completo
+            add(new ToolStripSeparator());
             add(item(L.T("Deseleziona", "Deselect"), "Esc", score.ClearSelection));
             scoreMenu.Show(score, at);
         }

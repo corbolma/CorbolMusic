@@ -82,3 +82,5 @@ Menu **Esporta**:
 
 ## App Corbol
 **⋯ → App Corbol** avvia le altre app Corbol installate. Le altre app possono mandare a CorbolMusic un file `.abc` da aprire o un testo ABC da mettere in una scheda nuova.
+
+Nel senso opposto, **Manda a** (tasto destro sulla scheda o sullo spartito) manda il brano a un'altra app Corbol installata: se è salvato e non cambiato va il file `.abc` (CorbolPad lo apre, CorbolFile mostra la cartella), altrimenti il testo ABC, per esempio in una scheda nuova di CorbolPad. Nell'elenco compaiono solo le app installate che sanno ricevere il brano.

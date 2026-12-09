@@ -1304,6 +1304,15 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             return mi;
         }
 
+        // "Manda a": il brano alle altre app Corbol installate. Se è salvato e non cambiato va il file .abc a chi lo sa aprire,
+        // altrimenti (e alle app che non aprono i file .abc) il testo ABC, come contenuto "abc" (CorbolLink.cs).
+        ToolStripMenuItem SendToMenu(TuneDoc p)
+        {
+            return Corbol.Link.OpenInMenu(L.T("Manda a", "Send to"),
+                () => p.FilePath != null && !p.Modified && File.Exists(p.FilePath) ? new[] { p.FilePath } : null,
+                () => p.Text.Trim().Length == 0 ? null : new Corbol.LinkContent(p.Title, p.Text, "abc"));
+        }
+
         void ShowTabMenu(TuneDoc p, Point pt)
         {
             tabMenu.Items.Clear();
@@ -1320,7 +1329,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
                 TabItem(L.T("Chiudi", "Close"), delegate { CloseTab(p); }, "Ctrl+W"),
                 others, closeRight, new ToolStripSeparator(),
                 TabItem(L.T("Nuovo brano", "New tune"), delegate { NewTune(); }, "Ctrl+N"),
-                new ToolStripSeparator(), copy, folder
+                new ToolStripSeparator(), copy, folder, SendToMenu(p)
             });
             tabMenu.Show(docTabs, pt);
         }
