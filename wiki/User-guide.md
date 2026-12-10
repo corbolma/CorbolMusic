@@ -36,6 +36,7 @@ While playing the notes light up and the score scrolls by itself. From **⋯ →
 - use the built-in **GeneralUser GS** SoundFont (downloaded on first use) or your **own SoundFont** (`.sf2`)
 - send the notes to a **MIDI output**: the Windows synth, VirtualMIDISynth, a keyboard or a sound module
 - turn **expressive playback** on or off: metric accents, small dynamic and timing variations, string and wind legato, piano pedal, stereo placement. It applies to listening and WAV; score, MusicXML and `.mid` stay as written.
+- have the **words sung** (`w:` lines): a Windows voice reads them and CorbolMusic tunes it to the notes, in the WAV too. The first time takes a few seconds. If the tune's voice is a choir the singer takes its place; other instruments double it. *Singing voice* picks which one to use: choose one in the language of the lyrics. It needs a SoundFont (not the MIDI output); lessons and recording keep the instruments.
 
 The **mixer** has a volume slider for each voice: you hear it right away and it is written into the tune.
 

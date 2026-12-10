@@ -48,7 +48,7 @@ V:2
 - legatura di portamento: `(ABc)`
 
 ## Testo cantato
-Sotto una riga di note `w:` con una sillaba per nota: `-` divide le sillabe, `_` tiene la sillaba sulla nota dopo, `*` salta una nota. Più righe `w:` sono le strofe (la seconda si canta al ritornello). Il testo passa nel MusicXML e nel MIDI: OpenUtau, Synthesizer V o MuseScore ricevono note e sillabe già abbinate.
+Sotto una riga di note `w:` con una sillaba per nota: `-` divide le sillabe, `_` tiene la sillaba sulla nota dopo, `*` salta una nota. Più righe `w:` sono le strofe (la seconda si canta al ritornello). CorbolMusic **canta il testo** quando suoni. Il testo passa nel MusicXML e nel MIDI: OpenUtau, Synthesizer V o MuseScore ricevono note e sillabe già abbinate.
 
 ## Righe proprie di CorbolMusic
 | Riga | Significato |

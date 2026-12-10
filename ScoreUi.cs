@@ -47,7 +47,7 @@ namespace CorbolMusic
         void TogglePlay()
         {
             if (lessonOn) { LessonToggle(); return; }
-            if (player.Playing) StopPlayback();
+            if (player.Playing || singWait) StopPlayback();
             else if (score.HasCursor) Play(score.CursorMeasure, score.CursorTick);
             else Play(0);
         }

@@ -145,6 +145,16 @@ namespace CorbolMusic
             return tl;
         }
 
+        // Lo stesso brano senza alcune note (quelle che canta una voce)
+        public Timeline Without(IEnumerable<NoteEvent> notes)
+        {
+            var skip = new HashSet<NoteEvent>(notes);
+            if (skip.Count == 0) return this;
+            var t = (Timeline)MemberwiseClone();
+            t.Notes = Notes.Where(n => !skip.Contains(n)).ToList();
+            return t;
+        }
+
         // Passo di esecuzione da cui partire per suonare dalla battuta "measure"
         public double MsOfMeasure(int measure) { return MsOf(measure, 0); }
 
@@ -255,6 +265,7 @@ namespace CorbolMusic
         public HashSet<Voice> Only { get; private set; }     // solo queste voci, o null = tutte
         public bool Playing { get { return engine != null ? engine.SequenceActive : thread != null && thread.IsAlive; } }
         public double PositionMs { get { return engine != null ? Math.Max(startMs, engine.PositionMs) : startMs + sw.Elapsed.TotalMilliseconds; } }
+        public Sung[] Singing { get; private set; }          // le voci che stanno cantando, o null
         public event Action Finished;
         public string Error;
 
@@ -290,20 +301,27 @@ namespace CorbolMusic
         }
 
         // Avvia la riproduzione; sf2 = SoundFont da usare, o null per l'uscita MIDI "device"
-        public void Play(Timeline tl, double fromMs, string sf2, string device, double toMs = double.MaxValue, HashSet<Voice> only = null)
+        // sung = voci che cantano già pronte (solo con il SoundFont)
+        public void Play(Timeline tl, double fromMs, string sf2, string device, double toMs = double.MaxValue, HashSet<Voice> only = null, List<Sung> sung = null)
         {
             toMs = Math.Min(toMs, tl.TotalMs);
-            PlayEvents(tl, BuildEvents(tl, fromMs, true, toMs, only), fromMs, toMs, sf2, device);
+            string err;
+            Sung[] vox = null;
+            if (sung != null && sung.Count > 0 && sf2 != null && AudioEngine.Get(sf2, out err) != null)
+                vox = sung.Where(s => s.L != null && (only == null || only.Contains(s.Voice))).ToArray();
+            var played = vox == null ? tl : tl.Without(vox.SelectMany(s => s.Replaced));
+            PlayEvents(tl, BuildEvents(played, fromMs, true, toMs, only), fromMs, toMs, sf2, device, vox);
             Only = only;
         }
 
         // Suona una sequenza qualsiasi (es. brano + metronomo durante la registrazione) da "fromMs" a "endMs"
-        public void PlayEvents(Timeline tl, List<MidiEv> ev, double fromMs, double endMs, string sf2, string device)
+        public void PlayEvents(Timeline tl, List<MidiEv> ev, double fromMs, double endMs, string sf2, string device, Sung[] vox = null)
         {
             Stop();
             Timeline = tl;
             EndMs = endMs;
             Only = null;
+            Singing = null;
             stop = false;
             startMs = fromMs;
             Error = null;
@@ -315,7 +333,8 @@ namespace CorbolMusic
                 if (eng != null)
                 {
                     engine = eng;
-                    eng.PlaySequence(ev.ToArray(), fromMs, endMs + 300, () => { if (engine == eng) RaiseFinished(); });
+                    eng.PlaySequence(ev.ToArray(), fromMs, endMs + 300, () => { if (engine == eng) RaiseFinished(); }, vox, endMs >= tl.TotalMs ? double.MaxValue : endMs);
+                    Singing = vox;
                     return;
                 }
                 Error = err;   // si ripiega sul MIDI di Windows

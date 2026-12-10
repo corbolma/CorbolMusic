@@ -63,7 +63,7 @@ namespace CorbolMusic
             Settings.Load();
             L.Set(Settings.Get("lang", "auto"));
             if (args.Length > 0 && args[0] == "/fingertest") { AttachConsole(-1); return Fingering.CliTest(args); }
-            if (args.Length > 2 && (args[0] == "/uishot" || args[0] == "/tracktest"))
+            if (args.Length > 2 && (args[0] == "/uishot" || args[0] == "/tracktest" || args[0] == "/singtest"))
             {
                 // test: finestra fuori dallo schermo, lezione avviata con alcune note simulate, immagine della finestra
                 AttachConsole(-1);
@@ -73,7 +73,7 @@ namespace CorbolMusic
                 Application.DoEvents();
                 int hand = -1;
                 if (args.Length > 3) int.TryParse(args[3], out hand);
-                try { Console.WriteLine(args[0] == "/tracktest" ? f.TrackSnapshot(args[2], args.Skip(3).ToArray()) : hand >= 0 ? f.HandSnapshot(args[2], hand) : f.LessonSnapshot(args[2])); }
+                try { Console.WriteLine(args[0] == "/singtest" ? f.SingTest() : args[0] == "/tracktest" ? f.TrackSnapshot(args[2], args.Skip(3).ToArray()) : hand >= 0 ? f.HandSnapshot(args[2], hand) : f.LessonSnapshot(args[2])); }
                 catch (Exception ex) { Console.WriteLine("ERROR " + ex); }
                 Environment.Exit(0);   // senza salvare sessione e impostazioni
             }
@@ -349,12 +349,22 @@ namespace CorbolMusic
                 }
                 if (args[0] == "/wav")
                 {
-                    // /wav file.abc out.wav [file.sf2] [plain] : plain = esecuzione letterale
-                    if (args.Length > 4) Perform.Enabled = args[4] != "plain";   // non viene salvato
+                    // /wav file.abc out.wav [file.sf2] [plain] [sing] : plain = esecuzione letterale, sing = con le voci che cantano
+                    if (args.Length > 4) Perform.Enabled = !args.Skip(4).Contains("plain");   // non viene salvato
                     string sf2 = args.Length > 3 ? args[3] : Sound.GmPath;
                     var tl = Timeline.Build(tune);
                     var sw = Stopwatch.StartNew();
-                    AudioEngine.RenderWav(args[2], sf2, Player.BuildEvents(tl, 0).ToArray(), tl.TotalMs, null, CancellationToken.None);
+                    var sung = new List<Sung>();
+                    if (args.Skip(4).Contains("sing"))
+                    {
+                        Canto.Enabled = true;   // non viene salvato
+                        sung = Canto.Plan(tl);
+                        Canto.Prepare(sung, tl.TotalMs);
+                        foreach (var v in sung) { if (v.Error != null) Console.WriteLine("ERROR " + v.Error); else Canto.Check(v); }
+                        Console.WriteLine("singing voices=" + sung.Count + " in " + sw.ElapsedMilliseconds + " ms");
+                    }
+                    var rest = tl.Without(sung.Where(v => v.L != null).SelectMany(v => v.Replaced));
+                    AudioEngine.RenderWav(args[2], sf2, Player.BuildEvents(rest, 0).ToArray(), tl.TotalMs, null, CancellationToken.None, sung);
                     Console.WriteLine("rendered " + (tl.TotalMs / 1000).ToString("0.0") + "s of music in " + sw.ElapsedMilliseconds + " ms");
                     return 0;
                 }
@@ -1049,6 +1059,8 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             if (tl == null || idx >= tl.Voices.Count) return;
             int ch;
             if (tl.Channels.TryGetValue(tl.Voices[idx], out ch)) player.SendLive(0xB0 | ch, 7, volume);
+            var singing = player.Singing;
+            if (singing != null) foreach (var s in singing) if (s.Voice == tl.Voices[idx]) s.SetVolume(volume);
         }
 
         // ...e si scrive nel brano ("%%MIDI control 7 N" nella voce), come nuova versione annullabile, senza fermare la musica
@@ -1483,7 +1495,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
                 file = d.FileName;
             }
             var tl = timeline ?? Timeline.Build(tune);
-            var ev = Player.BuildEvents(tl, 0).ToArray();
+            var sung = Canto.Plan(tl);
             bExport.Enabled = false;
             sInfo.Text = L.T("Creo il file audio...", "Rendering audio...");
             ThreadPool.QueueUserWorkItem(delegate
@@ -1491,19 +1503,22 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
                 string err = null;
                 try
                 {
+                    Canto.Prepare(sung, tl.TotalMs);
+                    var ev = Player.BuildEvents(tl.Without(sung.Where(s => s.L != null).SelectMany(s => s.Replaced)), 0).ToArray();
                     AudioEngine.RenderWav(file, sf2, ev, tl.TotalMs, p =>
                     {
                         try { BeginInvoke((Action)delegate { sInfo.Text = L.F("Creo il file audio... {0}%", "Rendering audio... {0}%", (int)(p * 100)); }); } catch { }
-                    }, CancellationToken.None);
+                    }, CancellationToken.None, sung);
                 }
                 catch (Exception ex) { err = ex.Message; }
+                string noSing = sung.Select(s => s.Error).FirstOrDefault(x => x != null);
                 try
                 {
                     BeginInvoke((Action)delegate
                     {
                         bExport.Enabled = true;
                         if (err != null) { sInfo.Text = ""; MessageBox.Show(this, err, "CorbolMusic", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-                        else sInfo.Text = L.F("Esportato: {0}", "Exported: {0}", Path.GetFileName(file));
+                        else sInfo.Text = L.F("Esportato: {0}", "Exported: {0}", Path.GetFileName(file)) + (noSing != null ? " - " + SingError(noSing) : "");
                     });
                 }
                 catch (InvalidOperationException) { }
@@ -1562,6 +1577,33 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
                 sInfo.Text = Perform.Enabled ? L.T("Esecuzione espressiva attiva", "Expressive playback on") : L.T("Esecuzione letterale: note come scritte", "Literal playback: notes as written");
             };
             m.DropDownItems.Add(expr);
+            var sing = new ToolStripMenuItem(L.T("Canta le parole (righe w:)", "Sing the words (w: lines)")) { Checked = Canto.Enabled, Enabled = mode != Sound.MidiDevice };
+            sing.Click += delegate
+            {
+                StopPlayback();
+                Canto.Enabled = !Canto.Enabled;
+                Settings.Save();
+                sInfo.Text = Canto.Enabled ? L.T("Le parole vengono cantate", "The words are sung") : L.T("Le parole non vengono cantate", "The words are not sung");
+            };
+            m.DropDownItems.Add(sing);
+            var singer = new ToolStripMenuItem(L.T("Voce che canta", "Singing voice")) { Enabled = mode != Sound.MidiDevice };
+            singer.DropDownItems.Add(new ToolStripMenuItem("..."));
+            singer.DropDownOpening += delegate
+            {
+                // l'elenco delle voci di Windows si legge solo quando serve
+                singer.DropDownItems.Clear();
+                var all = Canto.Voices();
+                string chosen = all.Any(v => v.Name == Canto.VoiceSetting) ? Canto.VoiceSetting : "";
+                Action<string, string> add = (label, id) =>
+                {
+                    var it = new ToolStripMenuItem(label) { Checked = chosen == id };
+                    it.Click += delegate { StopPlayback(); Canto.VoiceSetting = id; Settings.Save(); };
+                    singer.DropDownItems.Add(it);
+                };
+                add(L.T("Automatica (lingua dell'app)", "Automatic (app language)"), "");
+                foreach (var v in all) add(v.Name + "  (" + v.Culture.TwoLetterISOLanguageName + ")", v.Name);
+            };
+            m.DropDownItems.Add(singer);
             return m;
         }
 
@@ -1641,17 +1683,55 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
                 to = timeline.EndMsOf(region.M0, region.M1);
                 if (region.V0 > 0 || region.V1 < tune.Voices.Count - 1) only = new HashSet<Voice>(tune.Voices.Skip(region.V0).Take(region.V1 - region.V0 + 1));
             }
+            int job = ++singJob;
+            singWait = false;
+            var sung = Sound.ActiveSoundFont != null ? Canto.Plan(timeline).Where(s => only == null || only.Contains(s.Voice)).ToList() : new List<Sung>();
+            if (sung.Any(s => !s.Ready))
+            {
+                // le voci si preparano in qualche secondo, poi si parte (se intanto non si è fermato o cambiato niente)
+                if (player.Playing) { StopPlayback(); job = ++singJob; }
+                var tl = timeline;
+                singWait = true;
+                sInfo.Text = L.T("Preparo le voci che cantano...", "Preparing the singing voices...");
+                UpdatePlayButton();
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    Canto.Prepare(sung, tl.TotalMs);
+                    try
+                    {
+                        BeginInvoke((Action)delegate
+                        {
+                            if (job != singJob) return;
+                            singWait = false;
+                            sInfo.Text = "";
+                            UpdatePlayButton();
+                            if (timeline == tl && !recording && !lessonRunning) Play(fromMeasure, fromTick, region);
+                        });
+                    }
+                    catch (InvalidOperationException) { }
+                });
+                return;
+            }
             UseWaitCursor = true;   // il primo avvio carica il SoundFont
-            player.Play(timeline, timeline.MsOf(fromMeasure, fromTick), Sound.ActiveSoundFont, Sound.MidiDeviceName, to, only);
+            player.Play(timeline, timeline.MsOf(fromMeasure, fromTick), Sound.ActiveSoundFont, Sound.MidiDeviceName, to, only, sung);
             UseWaitCursor = false;
+            string noSing = sung.Select(s => s.Error).FirstOrDefault(x => x != null);
+            if (noSing != null) sInfo.Text = SingError(noSing);
             TrackFollow(timeline.MsOf(fromMeasure, fromTick), 1.0);
             if (player.Error != null) { sInfo.Text = player.Error; player.Error = null; }
             playTimer.Start();
             UpdatePlayButton();
         }
 
+        int singJob;       // cambia a ogni avvio o stop: una preparazione vecchia non fa partire niente
+        bool singWait;     // si stanno preparando le voci che cantano
+
+        static string SingError(string e) { return L.F("Le parole non si possono cantare: {0}", "The words cannot be sung: {0}", e); }
+
         void StopPlayback()
         {
+            singJob++;
+            if (singWait) { singWait = false; sInfo.Text = ""; }
             if (player.Playing) lastPos = player.PositionMs;
             player.Stop();
             StopUi();
@@ -1673,7 +1753,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
 
         void UpdatePlayButton()
         {
-            bool p = player.Playing;
+            bool p = player.Playing || singWait;
             bPlay.Text = p ? L.T("Ferma", "Stop") : L.T("Suona", "Play");
             bPlay.Image = Glyphs.Make(p ? Glyphs.Stop : Glyphs.Play, S(20), p ? Color.Firebrick : Color.FromArgb(124, 58, 237));
             bPlay.ToolTipText = L.T("Suona o ferma (Spazio). Parte dal cursore: clic in un punto qualsiasi dello spartito per metterlo, doppio clic per suonare subito da lì. F5: dall'inizio. Ctrl+Spazio: solo la selezione.",
@@ -1734,11 +1814,11 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
                 case Keys.Control | Keys.Shift | Keys.S: Save(true); return true;
                 case Keys.Control | Keys.E: ExportMidi(); return true;
                 case Keys.Control | Keys.P: PrintScore(); return true;
-                case Keys.F5: if (player.Playing) StopPlayback(); else Play(0); return true;
+                case Keys.F5: if (player.Playing || singWait) StopPlayback(); else Play(0); return true;
                 case Keys.Control | Keys.Space: PlaySelection(); return true;
                 case Keys.Escape:
                     if (lessonRunning) { LessonStopRun(); return true; }
-                    if (player.Playing || recording) { StopPlayback(); return true; }
+                    if (player.Playing || singWait || recording) { StopPlayback(); return true; }
                     if (!inText && score.Picked != null) { score.ClearSelection(); return true; }
                     break;
                 case Keys.R: if (!inText) { ToggleRecording(); return true; } break;

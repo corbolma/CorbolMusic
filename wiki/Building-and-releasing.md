@@ -26,6 +26,7 @@ CorbolMusic-cli.exe /render esempi\fra-martino-cantato.abc score.png
 | `Edit.cs`, `Sections.cs` | note edits in the ABC text; sections to change with the assistant |
 | `Midi.cs`, `Perform.cs` | timeline, MIDI files, MIDI outputs; expressive playback |
 | `Audio.cs`, `Synth.cs`, `SoundFont.cs`, `Mixer.cs` | WASAPI audio, SoundFont synth, GeneralUser GS download, mixer |
+| `Canto.cs` | lyrics sung with a Windows voice |
 | `Live.cs`, `LiveUi.cs`, `Mic.cs` | MIDI, on-screen and PC keyboards, recording, microphone |
 | `Lesson.cs`, `PianoMic.cs`, `Fingering.cs` | lessons, acoustic piano recognition, fingering |
 | `Import.cs`, `Export.cs`, `Track.cs` | MIDI and MusicXML import; PDF, PNG, MusicXML, printing; backing track |

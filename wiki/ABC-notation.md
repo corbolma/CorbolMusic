@@ -48,7 +48,7 @@ V:2
 - slur: `(ABc)`
 
 ## Lyrics
-Under a line of notes, `w:` with one syllable per note: `-` splits syllables, `_` holds the syllable over the next note, `*` skips a note. Several `w:` lines are verses (the second is sung on the repeat). Lyrics go into MusicXML and MIDI: OpenUtau, Synthesizer V or MuseScore get notes and syllables already matched.
+Under a line of notes, `w:` with one syllable per note: `-` splits syllables, `_` holds the syllable over the next note, `*` skips a note. Several `w:` lines are verses (the second is sung on the repeat). CorbolMusic **sings the lyrics** when you play. Lyrics go into MusicXML and MIDI: OpenUtau, Synthesizer V or MuseScore get notes and syllables already matched.
 
 ## CorbolMusic's own lines
 | Line | Meaning |

@@ -261,10 +261,33 @@ namespace CorbolMusic
             }
         }
 
-        public void PlaySequence(MidiEv[] events, double fromMs, double endMs, Action ended)
+        // Voci che cantano (Canto.cs): si sfumano all'inizio, in voxTo e quando si ferma la musica
+        Sung[] vox;
+        double voxTo;
+        bool voxStop;
+        float voxFade;
+        float[] fadeBuf = new float[0];
+
+        void MixVox(float[] left, float[] right, int off, int n)
+        {
+            if (fadeBuf.Length < n) fadeBuf = new float[n];
+            double from = seqFrom + (samplePos - seqStart) * 1000.0 / output.Rate;
+            float step = 1f / (0.02f * output.Rate);
+            for (int i = 0; i < n; i++)
+            {
+                bool down = voxStop || from + i * 1000.0 / output.Rate >= voxTo - 25;
+                voxFade = down ? Math.Max(0, voxFade - step) : Math.Min(1, voxFade + step);
+                fadeBuf[i] = voxFade;
+            }
+            foreach (var v in vox) Canto.Mix(v, left, right, off, n, from, output.Rate, fadeBuf);
+            if (voxStop && voxFade <= 0) vox = null;
+        }
+
+        public void PlaySequence(MidiEv[] events, double fromMs, double endMs, Action ended, Sung[] sung = null, double sungTo = double.MaxValue)
         {
             lock (seqLock)
             {
+                vox = sung; voxTo = sungTo; voxStop = false; voxFade = 0;
                 seq = events;
                 seqIdx = 0;
                 seqFrom = fromMs;
@@ -277,7 +300,7 @@ namespace CorbolMusic
 
         public void StopSequence()
         {
-            lock (seqLock) { seqActive = false; seq = null; }
+            lock (seqLock) { seqActive = false; seq = null; voxStop = true; }
             for (int c = 0; c < 16; c++) { Send(0xB0 | c, 64, 0); Send(0xB0 | c, 123, 0); }
         }
 
@@ -313,6 +336,7 @@ namespace CorbolMusic
                         }
                     }
                     synth.Render(left, right, done, chunk);
+                    if (vox != null) MixVox(left, right, done, chunk);
                     done += chunk;
                     samplePos += chunk;
                 }
@@ -331,7 +355,7 @@ namespace CorbolMusic
         }
 
         // Rendering "offline" in un file WAV a 16 bit (stesso suono della riproduzione)
-        public static void RenderWav(string path, string sf2, MidiEv[] events, double endMs, Action<double> progress, CancellationToken cancel)
+        public static void RenderWav(string path, string sf2, MidiEv[] events, double endMs, Action<double> progress, CancellationToken cancel, List<Sung> sung = null)
         {
             const int rate = 44100;
             var syn = new Synth(SoundFont.Load(sf2), rate);
@@ -348,6 +372,7 @@ namespace CorbolMusic
                 int n = (int)Math.Min(block, total - pos);
                 if (idx < events.Length) n = (int)Math.Max(1, Math.Min(n, (long)(events[idx].Ms * rate / 1000) - pos));
                 syn.Render(outL, outR, (int)pos, n);
+                if (sung != null) foreach (var v in sung) Canto.Mix(v, outL, outR, (int)pos, n, pos * 1000.0 / rate, rate, null);
                 pos += n;
                 if (progress != null && (pos / block) % 200 == 0) progress((double)pos / total);
             }

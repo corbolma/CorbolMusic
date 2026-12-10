@@ -26,6 +26,7 @@ CorbolMusic-cli.exe /render esempi\fra-martino-cantato.abc spartito.png
 | `Edit.cs`, `Sections.cs` | modifiche alle note nel testo ABC; sezioni da cambiare con l'assistente |
 | `Midi.cs`, `Perform.cs` | timeline, file MIDI, uscite MIDI; esecuzione espressiva |
 | `Audio.cs`, `Synth.cs`, `SoundFont.cs`, `Mixer.cs` | audio WASAPI, sintetizzatore SoundFont, download di GeneralUser GS, mixer |
+| `Canto.cs` | le parole cantate con una voce di Windows |
 | `Live.cs`, `LiveUi.cs`, `Mic.cs` | tastiera MIDI, sullo schermo e del PC, registrazione, microfono |
 | `Lesson.cs`, `PianoMic.cs`, `Fingering.cs` | lezioni, riconoscimento del pianoforte acustico, diteggiatura |
 | `Import.cs`, `Export.cs`, `Track.cs` | importare MIDI e MusicXML; PDF, PNG, MusicXML, stampa; base audio |
