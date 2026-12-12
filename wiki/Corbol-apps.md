@@ -31,7 +31,7 @@ Before doing anything the app shows what the assistant wants to do and asks **Go
 | CorbolPrompt | `open` folder: new tab there · `paste` command, [folder]: command typed but not run |
 | CorbolImg | `open` images or a folder · `convert` files or folders: converter |
 | CorbolSys | `status`: short PC status · `report`: full analysis (about 10 seconds) |
-| CorbolIp | `status`: network status (the same text as *Copy all*) |
+| CorbolIp | `status`: network status (the same text as *Copy all*) · `scan`: devices on the local network, as a table (a few seconds; it does not scan in a domain or with the VPN) |
 | CorbolMusic | `open` `.abc` files · `abc` title, ABC text: new tune in a tab |
 
 They all also answer `show` (brings the window to the front), `ping` (name and version) and `verbs` (the commands it knows).

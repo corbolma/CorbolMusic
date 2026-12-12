@@ -31,7 +31,7 @@ Prima di fare qualunque cosa l'app mostra cosa vuole fare l'assistente e chiede 
 | CorbolPrompt | `open` cartella: scheda nuova lì · `paste` comando, [cartella]: comando scritto ma non eseguito |
 | CorbolImg | `open` immagini o cartella · `convert` file o cartelle: convertitore |
 | CorbolSys | `status`: stato del PC in breve · `report`: analisi completa (circa 10 secondi) |
-| CorbolIp | `status`: stato della rete (lo stesso testo di *Copia tutto*) |
+| CorbolIp | `status`: stato della rete (lo stesso testo di *Copia tutto*) · `scan`: dispositivi della rete locale, come tabella (qualche secondo; non scansiona in un dominio o con la VPN) |
 | CorbolMusic | `open` file `.abc` · `abc` titolo, testo ABC: brano nuovo in una scheda |
 
 Tutte rispondono anche a `show` (porta la finestra davanti), `ping` (nome e versione) e `verbs` (i comandi che conosce).
