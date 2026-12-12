@@ -89,7 +89,9 @@ namespace Corbol
                 Ext = new[] { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tif", ".tiff", ".ico", ".heic", ".avif", "dir" },
                 Verbs = "open <image files or a folder>; convert <image files or folders>: opens the converter with them." },
             new LinkApp { Name = "CorbolIp", It = "Rete e connessione", En = "Network and connection", Ext = new string[0],
-                Verbs = "status: returns the current network status as text (addresses, connection, speed)." },
+                Verbs = "status: returns the current network status as text (addresses, connection, speed); " +
+                        "scan: scans the local network (a few seconds) and returns the devices found as TSV (ip, name, label given by the user, type, " +
+                        "manufacturer, mac, reply_ms, open ports, new = never seen before); it refuses in a company domain or with the VPN on." },
             new LinkApp { Name = "CorbolMusic", It = "Spartiti e musica", En = "Scores and music", Ext = new[] { ".abc" },
                 TextVerb = "abc", Takes = new[] { "abc" },
                 Verbs = "open <.abc files>; abc <title> <ABC notation text>: opens that tune in a new tab." },
