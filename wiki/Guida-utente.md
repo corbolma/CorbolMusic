@@ -79,6 +79,7 @@ Menu **Esporta**:
 - **ABC**, il testo del brano
 - **Stampa** (Ctrl+P)
 - **WAV**, con lo stesso suono che senti, normalizzato a -1 dB
+- **MP3** (256 kbps), lo stesso suono in un file circa 6 volte più piccolo, per mandarlo o metterlo sul telefono. Lo codifica Windows (Media Foundation)
 - **MIDI** (Ctrl+E), per una DAW o una tastiera
 
 ## App Corbol

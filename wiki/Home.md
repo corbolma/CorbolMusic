@@ -11,7 +11,7 @@
 - **lezioni**: il brano ti aspetta nota per nota o va a tempo, a mani separate e più lento, con la diteggiatura e un **maestro AI** che ti dà consigli ed esercizi
 - **testo cantato** sotto le note, esportato in MusicXML e MIDI
 - **importa** MIDI e MusicXML, apri un **MP3** come base da rallentare senza cambiare l'intonazione
-- **esporta** PDF, MusicXML (MuseScore, Sibelius, Finale, Dorico), PNG, ABC, WAV e MIDI
+- **esporta** PDF, MusicXML (MuseScore, Sibelius, Finale, Dorico), PNG, ABC, WAV, MP3 e MIDI
 - **schede**: più brani aperti insieme, ognuno con le sue versioni (Ctrl+Z / Ctrl+Y) e la sua conversazione
 - aggiornamenti da GitHub, con verifica dello SHA-256
 

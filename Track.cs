@@ -51,9 +51,13 @@ namespace CorbolMusic
         void _a01(); void _a02(); void _a03(); void _a04(); void _a05(); void _a06(); void _a07(); void _a08(); void _a09(); void _a10();
         void _a11(); void _a12(); void _a13(); void _a14(); void _a15(); void _a16(); void _a17(); void _a18(); void _a19(); void _a20();
         void _a21(); void _a22(); void _a23(); void _a24(); void _a25(); void _a26(); void _a27(); void _a28(); void _a29(); void _a30();
-        void _GetSampleFlags(); void _SetSampleFlags(); void _GetSampleTime(); void _SetSampleTime(); void _GetSampleDuration(); void _SetSampleDuration();
+        void _GetSampleFlags(); void _SetSampleFlags(); void _GetSampleTime();
+        [PreserveSig] int SetSampleTime(long time);
+        void _GetSampleDuration();
+        [PreserveSig] int SetSampleDuration(long duration);
         void _GetBufferCount(); void _GetBufferByIndex();
         [PreserveSig] int ConvertToContiguousBuffer(out IMFMediaBuffer buffer);
+        [PreserveSig] int AddBuffer(IMFMediaBuffer buffer);
     }
 
     [ComImport, Guid("045FA593-8799-42b8-BC8D-8968C6453507"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -61,6 +65,121 @@ namespace CorbolMusic
     {
         [PreserveSig] int Lock(out IntPtr data, out int maxLength, out int currentLength);
         [PreserveSig] int Unlock();
+        [PreserveSig] int GetCurrentLength(out int length);
+        [PreserveSig] int SetCurrentLength(int length);
+    }
+
+    [ComImport, Guid("3137f1cd-fe5e-4805-a5d8-fb477448cb3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IMFSinkWriter
+    {
+        [PreserveSig] int AddStream(IMFMediaType type, out uint index);
+        [PreserveSig] int SetInputMediaType(uint index, IMFMediaType type, IntPtr encodingParameters);
+        [PreserveSig] int BeginWriting();
+        [PreserveSig] int WriteSample(uint index, IMFSample sample);
+        void _SendStreamTick(); void _PlaceMarker(); void _NotifyEndOfSegment(); void _Flush();
+        [PreserveSig] int Close();   // IMFSinkWriter::Finalize
+    }
+
+    // File MP3 da PCM 16 bit stereo, con il codificatore MP3 di Windows (Media Foundation, Windows 8 e successivi).
+    // Da usare su un thread MTA (es. ThreadPool) o nella versione da console.
+    sealed class Mp3Writer : IDisposable
+    {
+        [DllImport("mfplat.dll")] static extern int MFStartup(int version, int flags);
+        [DllImport("mfplat.dll")] static extern int MFShutdown();
+        [DllImport("mfplat.dll")] static extern int MFCreateMediaType(out IMFMediaType type);
+        [DllImport("mfplat.dll")] static extern int MFCreateSample(out IMFSample sample);
+        [DllImport("mfplat.dll")] static extern int MFCreateMemoryBuffer(int maxLength, out IMFMediaBuffer buffer);
+        [DllImport("mfreadwrite.dll", CharSet = CharSet.Unicode)] static extern int MFCreateSinkWriterFromURL(string url, IntPtr byteStream, IntPtr attributes, out IMFSinkWriter writer);
+
+        static Guid MajorType = new Guid("48eba18e-f8c9-4687-bf11-0a74c9f96a8f"), Subtype = new Guid("f7e34c9a-42e8-4714-b74b-cb29d72c35e5");
+        static Guid Audio = new Guid("73647561-0000-0010-8000-00AA00389B71"), Pcm = new Guid("00000001-0000-0010-8000-00AA00389B71"), Mp3 = new Guid("00000055-0000-0010-8000-00AA00389B71");
+        static Guid Channels = new Guid("37e48bf5-645e-4c5b-89de-ada9e29b696a"), SampleRate = new Guid("5faeeae7-0290-4c31-9e8a-c534f68d9dba");
+        static Guid Bits = new Guid("f2deb57f-40fa-4764-aa33-ed4f2d1ff669"), BlockAlign = new Guid("322de230-9eeb-43bd-ab7a-ff412251541d");
+        static Guid AvgBytes = new Guid("1aab75c8-cfef-451c-ab95-ac034b8e1731");
+
+        readonly int rate;
+        IMFSinkWriter w;
+        uint stream;
+        long frames;
+        bool started, closed;
+
+        public Mp3Writer(string path, int rate, int kbps = 256)
+        {
+            this.rate = rate;
+            Check(MFStartup(0x00020070, 0), L.T("Media Foundation non disponibile", "Media Foundation not available"));
+            started = true;
+            IMFMediaType outT = null, inT = null;
+            try
+            {
+                path = Path.GetFullPath(path);
+                if (File.Exists(path)) File.Delete(path);
+                Check(MFCreateSinkWriterFromURL(path, IntPtr.Zero, IntPtr.Zero, out w), L.T("non riesco a creare il file MP3", "cannot create the MP3 file"));
+                Check(MFCreateMediaType(out outT), "MFCreateMediaType");
+                outT.SetGUID(ref MajorType, ref Audio);
+                outT.SetGUID(ref Subtype, ref Mp3);
+                outT.SetUINT32(ref Channels, 2);
+                outT.SetUINT32(ref SampleRate, rate);
+                outT.SetUINT32(ref AvgBytes, kbps * 1000 / 8);
+                Check(w.AddStream(outT, out stream), L.T("il codificatore MP3 di Windows non è disponibile", "the Windows MP3 encoder is not available"));
+                Check(MFCreateMediaType(out inT), "MFCreateMediaType");
+                inT.SetGUID(ref MajorType, ref Audio);
+                inT.SetGUID(ref Subtype, ref Pcm);
+                inT.SetUINT32(ref Channels, 2);
+                inT.SetUINT32(ref SampleRate, rate);
+                inT.SetUINT32(ref Bits, 16);
+                inT.SetUINT32(ref BlockAlign, 4);
+                inT.SetUINT32(ref AvgBytes, rate * 4);
+                Check(w.SetInputMediaType(stream, inT, IntPtr.Zero), L.T("il codificatore MP3 non accetta l'audio", "the MP3 encoder does not accept the audio"));
+                Check(w.BeginWriting(), "BeginWriting");
+            }
+            catch { Dispose(); throw; }
+            finally
+            {
+                if (outT != null) Marshal.ReleaseComObject(outT);
+                if (inT != null) Marshal.ReleaseComObject(inT);
+            }
+        }
+
+        // len byte di PCM 16 bit stereo interfogliato (4 byte per campione)
+        public void Write(byte[] pcm, int len)
+        {
+            IMFMediaBuffer buf = null;
+            IMFSample s = null;
+            try
+            {
+                Check(MFCreateMemoryBuffer(len, out buf), "MFCreateMemoryBuffer");
+                IntPtr data; int max, cur;
+                Check(buf.Lock(out data, out max, out cur), "Lock");
+                Marshal.Copy(pcm, 0, data, len);
+                buf.Unlock();
+                buf.SetCurrentLength(len);
+                Check(MFCreateSample(out s), "MFCreateSample");
+                s.AddBuffer(buf);
+                long t0 = frames * 10000000L / rate;   // unità di 100 ns
+                frames += len / 4;
+                s.SetSampleTime(t0);
+                s.SetSampleDuration(frames * 10000000L / rate - t0);
+                Check(w.WriteSample(stream, s), L.T("errore di codifica MP3", "MP3 encoding error"));
+            }
+            finally
+            {
+                if (s != null) Marshal.ReleaseComObject(s);
+                if (buf != null) Marshal.ReleaseComObject(buf);
+            }
+        }
+
+        public void Finish() { Check(w.Close(), L.T("errore di codifica MP3", "MP3 encoding error")); closed = true; }
+
+        public void Dispose()
+        {
+            if (w != null) { if (!closed) try { w.Close(); } catch { } Marshal.ReleaseComObject(w); w = null; }
+            if (started) { MFShutdown(); started = false; }
+        }
+
+        static void Check(int hr, string what)
+        {
+            if (hr < 0) throw new Exception(what + " (0x" + hr.ToString("X8") + ")");
+        }
     }
 
     static class AudioDecoder

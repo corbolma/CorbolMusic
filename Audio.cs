@@ -354,7 +354,7 @@ namespace CorbolMusic
             return x < 0 ? -y : y;
         }
 
-        // Rendering "offline" in un file WAV a 16 bit (stesso suono della riproduzione)
+        // Rendering "offline" in un file WAV a 16 bit, o MP3 se il nome finisce in .mp3 (stesso suono della riproduzione)
         public static void RenderWav(string path, string sf2, MidiEv[] events, double endMs, Action<double> progress, CancellationToken cancel, List<Sung> sung = null)
         {
             const int rate = 44100;
@@ -380,26 +380,36 @@ namespace CorbolMusic
             for (long i = 0; i < total; i++) peak = Math.Max(peak, Math.Max(Math.Abs(outL[i] * MasterGain), Math.Abs(outR[i] * MasterGain)));
             // i file esportati si normalizzano a -1 dBFS (al massimo +12 dB)
             float k = MasterGain * (peak > 0 ? Math.Min(0.89f / peak, 4f) : 1f);
-            using (var w = new BinaryWriter(File.Create(path)))
+            bool mp3 = path.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase);
+            try
             {
-                int bytes = (int)(total * 4);
-                w.Write(Encoding.ASCII.GetBytes("RIFF")); w.Write(36 + bytes); w.Write(Encoding.ASCII.GetBytes("WAVE"));
-                w.Write(Encoding.ASCII.GetBytes("fmt ")); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(rate); w.Write(rate * 4); w.Write((short)4); w.Write((short)16);
-                w.Write(Encoding.ASCII.GetBytes("data")); w.Write(bytes);
-                var buf = new byte[4 * 4096];
-                long i0 = 0;
-                while (i0 < total)
+                using (var mw = mp3 ? new Mp3Writer(path, rate) : null)
+                using (var w = mp3 ? null : new BinaryWriter(File.Create(path)))
                 {
-                    int cnt = (int)Math.Min(4096, total - i0), b = 0;
-                    for (int i = 0; i < cnt; i++)
+                    if (w != null)
                     {
-                        short l = Clip(outL[i0 + i] * k), r = Clip(outR[i0 + i] * k);
-                        buf[b++] = (byte)l; buf[b++] = (byte)(l >> 8); buf[b++] = (byte)r; buf[b++] = (byte)(r >> 8);
+                        int bytes = (int)(total * 4);
+                        w.Write(Encoding.ASCII.GetBytes("RIFF")); w.Write(36 + bytes); w.Write(Encoding.ASCII.GetBytes("WAVE"));
+                        w.Write(Encoding.ASCII.GetBytes("fmt ")); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(rate); w.Write(rate * 4); w.Write((short)4); w.Write((short)16);
+                        w.Write(Encoding.ASCII.GetBytes("data")); w.Write(bytes);
                     }
-                    w.Write(buf, 0, b);
-                    i0 += cnt;
+                    var buf = new byte[4 * 4096];
+                    long i0 = 0;
+                    while (i0 < total)
+                    {
+                        int cnt = (int)Math.Min(4096, total - i0), b = 0;
+                        for (int i = 0; i < cnt; i++)
+                        {
+                            short l = Clip(outL[i0 + i] * k), r = Clip(outR[i0 + i] * k);
+                            buf[b++] = (byte)l; buf[b++] = (byte)(l >> 8); buf[b++] = (byte)r; buf[b++] = (byte)(r >> 8);
+                        }
+                        if (mw != null) mw.Write(buf, b); else w.Write(buf, 0, b);
+                        i0 += cnt;
+                    }
+                    if (mw != null) mw.Finish();
                 }
             }
+            catch { if (mp3) try { File.Delete(path); } catch { } throw; }   // niente MP3 a metà
         }
 
         static short Clip(float v)

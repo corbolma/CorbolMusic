@@ -10,7 +10,7 @@
 //   CorbolMusic-cli.exe /render file.abc out.png [larghezza]   -> spartito in PNG
 //   CorbolMusic-cli.exe /check file.abc                       -> errori e avvisi su stdout
 //   CorbolMusic-cli.exe /midi file.abc out.mid                -> esporta MIDI
-//   CorbolMusic-cli.exe /wav file.abc out.wav [file.sf2] [plain] -> esporta audio con il sintetizzatore
+//   CorbolMusic-cli.exe /wav file.abc out.wav|out.mp3 [file.sf2] [plain] -> esporta audio con il sintetizzatore
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -349,7 +349,7 @@ namespace CorbolMusic
                 }
                 if (args[0] == "/wav")
                 {
-                    // /wav file.abc out.wav [file.sf2] [plain] [sing] : plain = esecuzione letterale, sing = con le voci che cantano
+                    // /wav file.abc out.wav|out.mp3 [file.sf2] [plain] [sing] : plain = esecuzione letterale, sing = con le voci che cantano
                     if (args.Length > 4) Perform.Enabled = !args.Skip(4).Contains("plain");   // non viene salvato
                     string sf2 = args.Length > 3 ? args[3] : Sound.GmPath;
                     var tl = Timeline.Build(tune);
@@ -580,7 +580,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
         readonly ToolStripLabel lTime = new ToolStripLabel();
         readonly ToolStripDropDownButton bMore = new ToolStripDropDownButton(), bExport = new ToolStripDropDownButton();
         readonly ToolStripButton bUpdate = new ToolStripButton();   // compare solo quando c'è una versione nuova
-        readonly ToolStripMenuItem miMidi = new ToolStripMenuItem(), miWav = new ToolStripMenuItem(), miPdf = new ToolStripMenuItem(), miXml = new ToolStripMenuItem(), miPng = new ToolStripMenuItem(), miPrint = new ToolStripMenuItem(), miAbc = new ToolStripMenuItem();
+        readonly ToolStripMenuItem miMidi = new ToolStripMenuItem(), miWav = new ToolStripMenuItem(), miMp3 = new ToolStripMenuItem(), miPdf = new ToolStripMenuItem(), miXml = new ToolStripMenuItem(), miPng = new ToolStripMenuItem(), miPrint = new ToolStripMenuItem(), miAbc = new ToolStripMenuItem();
         readonly ToolStripLabel lScoreHead = new ToolStripLabel(), lSoundHead = new ToolStripLabel();
         readonly StatusStrip status = new StatusStrip();
         readonly ToolStripStatusLabel sProblems = new ToolStripStatusLabel(), sInfo = new ToolStripStatusLabel(), sSound = new ToolStripStatusLabel();
@@ -765,7 +765,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             miPrint.Click += delegate { PrintScore(); };
             lScoreHead.ForeColor = lSoundHead.ForeColor = Color.Gray;
             lScoreHead.Font = lSoundHead.Font = new Font("Segoe UI Semibold", 8.5f);
-            bExport.DropDownItems.AddRange(new ToolStripItem[] { lScoreHead, miPdf, miXml, miPng, miAbc, miPrint, new ToolStripSeparator(), lSoundHead, miWav, miMidi });
+            bExport.DropDownItems.AddRange(new ToolStripItem[] { lScoreHead, miPdf, miXml, miPng, miAbc, miPrint, new ToolStripSeparator(), lSoundHead, miWav, miMp3, miMidi });
             tool.Items.Add(bExport);
             tool.Items.Add(new ToolStripSeparator());
             Btn(bPlay, Glyphs.Play, TogglePlay);
@@ -893,7 +893,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             bSave.Text = L.T("Salva", "Save");
             bSave.ToolTipText = L.T("Salva in formato ABC (Ctrl+S)", "Save as ABC (Ctrl+S)");
             bExport.Text = L.T("Esporta", "Export");
-            bExport.ToolTipText = L.T("Scarica lo spartito (PDF, MusicXML, PNG, ABC), stampalo, o esporta il suono (WAV, MIDI)", "Download the score (PDF, MusicXML, PNG, ABC), print it, or export the sound (WAV, MIDI)");
+            bExport.ToolTipText = L.T("Scarica lo spartito (PDF, MusicXML, PNG, ABC), stampalo, o esporta il suono (WAV, MP3, MIDI)", "Download the score (PDF, MusicXML, PNG, ABC), print it, or export the sound (WAV, MP3, MIDI)");
             lScoreHead.Text = L.T("SPARTITO", "SCORE");
             lSoundHead.Text = L.T("SUONO", "SOUND");
             miPdf.Text = L.T("PDF - da stampare o condividere (A4)", "PDF - to print or share (A4)");
@@ -1476,19 +1476,22 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             }
         }
 
-        void ExportWav()
+        void ExportWav() { ExportAudio(false); }
+        void ExportMp3() { ExportAudio(true); }
+
+        void ExportAudio(bool mp3)
         {
             if (tune == null || tune.Elems.Count == 0) return;
             string sf2 = Sound.ActiveSoundFont;
             if (sf2 == null)
             {
-                if (Sound.Mode == Sound.GeneralUser) { EnsureSoundFont(ExportWav); return; }
+                if (Sound.Mode == Sound.GeneralUser) { EnsureSoundFont(mp3 ? (Action)ExportMp3 : ExportWav); return; }
                 MessageBox.Show(this, L.T("Per esportare l'audio serve un SoundFont: scegli GeneralUser GS o un SoundFont personale nel menu ⋯ → Suono.",
                                           "Exporting audio needs a SoundFont: choose GeneralUser GS or your own SoundFont in the ⋯ → Sound menu."), "CorbolMusic", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             string file;
-            using (var d = new SaveFileDialog { Filter = L.T("Audio WAV", "WAV audio") + " (*.wav)|*.wav", FileName = SuggestedName(".wav") })
+            using (var d = new SaveFileDialog { Filter = mp3 ? L.T("Audio MP3", "MP3 audio") + " (*.mp3)|*.mp3" : L.T("Audio WAV", "WAV audio") + " (*.wav)|*.wav", FileName = SuggestedName(mp3 ? ".mp3" : ".wav") })
             {
                 if (path != null) d.InitialDirectory = Path.GetDirectoryName(path);
                 if (d.ShowDialog(this) != DialogResult.OK) return;
@@ -1629,7 +1632,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
                 L.T("Per suonare con strumenti veri (campionati) CorbolMusic usa GeneralUser GS, un SoundFont gratuito di S. Christian Collins.\n\nVa scaricato una sola volta da GitHub (31 MB) e viene controllato con SHA-256. Scaricarlo ora?\n\nSe scegli No, per ora si sente il sintetizzatore MIDI di Windows.",
                     "To play with real (sampled) instruments CorbolMusic uses GeneralUser GS, a free SoundFont by S. Christian Collins.\n\nIt is downloaded once from GitHub (31 MB) and checked with SHA-256. Download it now?\n\nIf you choose No, the Windows MIDI synth is used for now."),
                 "CorbolMusic", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            if (r != DialogResult.Yes) { declinedDownload = true; if (then != null && then != (Action)ExportWav) then(); return; }
+            if (r != DialogResult.Yes) { declinedDownload = true; if (then != null && then != (Action)ExportWav && then != (Action)ExportMp3) then(); return; }
             downloading = true;
             var cts = new CancellationTokenSource();
             FormClosed += delegate { cts.Cancel(); };

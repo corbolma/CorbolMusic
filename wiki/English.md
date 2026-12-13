@@ -11,7 +11,7 @@
 - **lessons**: the tune waits for each note or goes in time, hands separate and slower, with fingering and an **AI teacher** giving tips and exercises
 - **sung lyrics** under the notes, exported to MusicXML and MIDI
 - **import** MIDI and MusicXML, open an **MP3** as a backing track and slow it down without changing pitch
-- **export** PDF, MusicXML (MuseScore, Sibelius, Finale, Dorico), PNG, ABC, WAV and MIDI
+- **export** PDF, MusicXML (MuseScore, Sibelius, Finale, Dorico), PNG, ABC, WAV, MP3 and MIDI
 - **tabs**: several tunes open at once, each with its own versions (Ctrl+Z / Ctrl+Y) and conversation
 - updates from GitHub, with SHA-256 verification
 

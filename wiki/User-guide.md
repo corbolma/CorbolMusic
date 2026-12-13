@@ -79,6 +79,7 @@ A bar above the score with the waveform. ▶ plays it; **speed** goes from 50% t
 - **ABC**, the tune's text
 - **Print** (Ctrl+P)
 - **WAV**, with the same sound you hear, normalized to -1 dB
+- **MP3** (256 kbps), the same sound in a file about 6 times smaller, to send or put on a phone. Windows encodes it (Media Foundation)
 - **MIDI** (Ctrl+E), for a DAW or a keyboard
 
 ## Corbol apps
