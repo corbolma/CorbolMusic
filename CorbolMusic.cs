@@ -758,6 +758,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             bExport.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText;
             miMidi.Click += delegate { ExportMidi(); };
             miWav.Click += delegate { ExportWav(); };
+            miMp3.Click += delegate { ExportMp3(); };
             miPdf.Click += delegate { ExportScore("pdf"); };
             miXml.Click += delegate { ExportScore("musicxml"); };
             miPng.Click += delegate { ExportScore("png"); };
@@ -902,6 +903,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             miAbc.Text = L.T("Notazione ABC (.abc)", "ABC notation (.abc)");
             miPrint.Text = L.T("Stampa...   Ctrl+P", "Print...   Ctrl+P");
             miWav.Text = L.T("Audio WAV (.wav) - con il suono scelto", "WAV audio (.wav) - with the chosen sound");
+            miMp3.Text = L.T("Audio MP3 (.mp3) - più leggero, per condividerlo", "MP3 audio (.mp3) - smaller, for sharing");
             miMidi.Text = L.T("MIDI (.mid) - per DAW e tastiere   Ctrl+E", "MIDI (.mid) - for DAWs and keyboards   Ctrl+E");
             ShowSound();
             bUndo.ToolTipText = L.T("Versione precedente (Ctrl+Z)", "Previous version (Ctrl+Z)");
