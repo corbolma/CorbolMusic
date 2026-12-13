@@ -84,7 +84,8 @@ namespace Corbol
                 TextVerb = "text", Takes = new[] { "table" },
                 Verbs = "open <.csv, .tsv, .xlsx or .ods files>; text <title> <table as CSV, TSV or a Markdown table>: opens a new sheet with that table (cells starting with = are formulas, e.g. =SUM(B2:B9)); get: returns the active sheet as CSV." },
             new LinkApp { Name = "CorbolFile", It = "Gestione dei file", En = "File manager", Ext = new[] { "dir", "*" },
-                Verbs = "open <folder or file>: shows that folder (and selects the file)." },
+                Verbs = "open <folder or file>: shows that folder (and selects the file); " +
+                        "search <query> [folder]: searches the user's files by meaning (its index of Desktop, Documents, Downloads...) and returns TSV (path, score, snippet)." },
             new LinkApp { Name = "CorbolImg", It = "Immagini", En = "Images",
                 Ext = new[] { ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tif", ".tiff", ".ico", ".heic", ".avif", "dir" },
                 Verbs = "open <image files or a folder>; convert <image files or folders>: opens the converter with them." },
@@ -101,7 +102,9 @@ namespace Corbol
                 TextVerb = "text", Takes = new[] { "text", "table", "abc" },
                 Verbs = "open <text files>; text <title> <text>: opens a new tab with that text (good for long texts, code, notes)." },
             new LinkApp { Name = "CorbolPrompt", It = "Terminale", En = "Terminal", Ext = new[] { "dir" },
-                Verbs = "open <folder>: new terminal tab in that folder; paste <command> [folder]: new tab with the command typed but NOT run (the user presses Enter)." },
+                Verbs = "open <folder>: new terminal tab in that folder; paste <command> [folder]: new tab with the command typed but NOT run (the user presses Enter); " +
+                        "agent <goal>: types (agent \"goal\") in the Lisp tab, NOT run: the Lisp agent uses the tools of the Corbol apps, asking the user before each change; " +
+                        "docs <folder> <query>: searches the documents of a folder by meaning and returns TSV (file, score, text)." },
             new LinkApp { Name = "CorbolSup", It = "Richieste di assistenza", En = "Support requests", Ext = new string[0],
                 Verbs = "request <text>: opens a new support request with that text as the description (the user reviews and sends it)." },
             new LinkApp { Name = "CorbolSys", It = "Stato del PC", En = "PC health", Ext = new string[0],
