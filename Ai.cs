@@ -120,6 +120,13 @@ namespace CorbolMusic
         static IAiEngine CreateRaw(out string missing)
         {
             missing = null;
+            // scelto in un'altra app con le impostazioni comuni: qui non c'è, e non si passa da soli a un servizio in rete
+            if (Provider == "local")
+            {
+                missing = L.T("L'assistente locale non c'è in CorbolMusic: scegli un altro servizio nelle impostazioni dell'assistente.",
+                              "The local assistant is not available in CorbolMusic: choose another service in the assistant settings.");
+                return null;
+            }
             if (Provider == Claude)
             {
                 string key = ClaudeKey;
@@ -460,7 +467,9 @@ namespace CorbolMusic
         void SaveAll()
         {
             AiSettings.Shared = chShared.Checked;   // prima di tutto: decide dove vanno le impostazioni qui sotto
-            AiSettings.Provider = rClaude.Checked ? AiSettings.Claude : rOpen.Checked ? AiSettings.OpenAi : AiSettings.ClaudeCode;
+            // con l'assistente locale scelto in un'altra app nessuna voce è segnata: la scelta comune resta com'è
+            if (rCode.Checked || rClaude.Checked || rOpen.Checked)
+                AiSettings.Provider = rClaude.Checked ? AiSettings.Claude : rOpen.Checked ? AiSettings.OpenAi : AiSettings.ClaudeCode;
             AiSettings.ClaudeCodeModel = cCodeModel.SelectedIndex == 0 ? "" : cCodeModel.Text.Trim();
             AiSettings.ClaudeCodeConfig = SelectedAccount();
             AiSettings.ClaudeCodeWeb = chWeb.Checked;
