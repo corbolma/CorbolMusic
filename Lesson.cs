@@ -19,6 +19,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using Corbol;
 
 namespace CorbolMusic
 {
@@ -870,7 +871,7 @@ If the report shows almost no problems, congratulate briefly, suggest raising th
                 if (prov == null) { Console.WriteLine(missing); return 2; }
                 var req = new AiRequest { System = CoachSystem.Replace("{LANG}", "Italian") };
                 req.Messages.Add(new AiMessage("user", "The tune being studied:\n```abc\n" + System.IO.File.ReadAllText(args[1], Encoding.UTF8).Replace("\r\n", "\n").Trim() + "\n```\n\n" + report));
-                var res = prov.Run(req, CancellationToken.None);
+                var res = prov.Run(req, null, CancellationToken.None);
                 if (!res.Ok) { Console.WriteLine("ERROR " + res.Error); return 1; }
                 string msg;
                 string abc = Composer.ExtractAbc(res.Text, out msg);
@@ -1911,7 +1912,7 @@ If the report shows almost no problems, congratulate briefly, suggest raising th
             UpdateLessonButtons();
             ThreadPool.QueueUserWorkItem(delegate
             {
-                var res = provider.Run(req, token);
+                var res = provider.Run(req, null, token);
                 string message = null, exercise = null;
                 if (res.Ok)
                 {
@@ -1927,7 +1928,7 @@ If the report shows almost no problems, congratulate briefly, suggest raising th
                             fix.Messages.Add(new AiMessage("assistant", res.Text));
                             fix.Messages.Add(new AiMessage("user", "The app found these problems in your exercise:\n" + string.Join("\n", parsed.Errors.Concat(parsed.Warnings).Take(20)) +
                                 "\nSend only the corrected exercise in one ```abc block (count every bar again)."));
-                            var res2 = provider.Run(fix, token);
+                            var res2 = provider.Run(fix, null, token);
                             string m2;
                             string ex2 = res2.Ok ? Composer.ExtractAbc(res2.Text, out m2) : null;
                             if (ex2 != null)

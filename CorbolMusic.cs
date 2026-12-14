@@ -23,6 +23,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using Corbol;
 
 namespace CorbolMusic
 {
@@ -228,7 +229,7 @@ namespace CorbolMusic
                     if (prov == null) { Console.WriteLine(missing); return 2; }
                     var req = new AiRequest { System = Composer.System };
                     req.Messages.Add(new AiMessage("user", "Current tune:\n```abc\n" + File.ReadAllText(args[1], Encoding.UTF8).Trim() + "\n```\n\nRequest: " + args[2]));
-                    var res = prov.Run(req, CancellationToken.None);
+                    var res = prov.Run(req, null, CancellationToken.None);
                     if (!res.Ok) { Console.WriteLine("ERROR " + res.Error); return 2; }
                     string msg;
                     string abc = Composer.ExtractAbc(res.Text, out msg);
@@ -275,7 +276,7 @@ namespace CorbolMusic
                         if (prov == null) { Console.WriteLine(missing); return 2; }
                         var rq = new AiRequest { System = Composer.System + Section.Rules };
                         rq.Messages.Add(new AiMessage("user", "Current tune:\n```abc\n" + src.Trim() + "\n```" + sec.Prompt + "\n\nRequest: " + args[4]));
-                        var rs = prov.Run(rq, CancellationToken.None);
+                        var rs = prov.Run(rq, null, CancellationToken.None);
                         if (!rs.Ok) { Console.WriteLine("ERROR " + rs.Error); return 2; }
                         reply = rs.Text;
                         Console.WriteLine("REPLY\n" + reply);
@@ -1968,7 +1969,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             p.AiCancel = new CancellationTokenSource();
             var token = p.AiCancel.Token;
             p.AiStatus = L.T("sto componendo...", "composing...");
-            var cc = provider as ClaudeCodeProvider;
+            var cc = AiCore.Unwrap(provider) as ClaudeCodeEngine;   // il motore vero, dentro l'anonimizzazione
             if (cc != null && cc.Web)   // ricerche su internet: si vedono accanto al servizio, finché l'assistente lavora
                 cc.ToolUse = use =>
                 {
@@ -1980,7 +1981,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             docTabs.Invalidate();
             ThreadPool.QueueUserWorkItem(delegate
             {
-                var res = provider.Run(req, token);
+                var res = provider.Run(req, null, token);
                 string message = null, abc = null;
                 Tune parsed = null;
                 List<Section.Line> lines = null;
@@ -1999,7 +2000,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
                         fix.Messages.Add(new AiMessage("assistant", res.Text));
                         fix.Messages.Add(new AiMessage("user", "The app found these problems in your section:\n" + string.Join("\n", problems2.Take(20)) +
                             "\nFix them (count every bar again) and send the changed bars again in one ```section block, with a one-sentence message."));
-                        var res2 = provider.Run(fix, token);
+                        var res2 = provider.Run(fix, null, token);
                         string m2;
                         var lines2 = res2.Ok ? Section.Extract(res2.Text, out m2) : null;
                         if (lines2 != null)
@@ -2026,7 +2027,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
                             fix.Messages.Add(new AiMessage("assistant", res.Text));
                             fix.Messages.Add(new AiMessage("user", "The app found these problems in your ABC:\n" + problems +
                                 "\nFix them (count every bar again) and send the complete corrected tune in one ```abc block, with a one-sentence message."));
-                            var res2 = provider.Run(fix, token);
+                            var res2 = provider.Run(fix, null, token);
                             if (res2.Ok)
                             {
                                 string m2;
