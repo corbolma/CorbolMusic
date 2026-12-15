@@ -21,7 +21,7 @@ if exist corbolmusic.ico set ICON=/win32icon:corbolmusic.ico /resource:corbolmus
 "%CSC%" /nologo /codepage:65001 /target:%TARGET% /optimize+ /out:%OUT% %ICON% ^
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Core.dll ^
   /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Xml.dll /r:System.Xml.Linq.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:"%FW%WPF\System.Speech.dll" ^
-  CorbolMusic.cs Abc.cs Score.cs Midi.cs Perform.cs Canto.cs Audio.cs Synth.cs SoundFont.cs Live.cs LiveUi.cs Mic.cs Mixer.cs Lesson.cs PianoMic.cs Fingering.cs Export.cs Tabs.cs Ai.cs Edit.cs Sections.cs ScoreUi.cs Lang.cs Version.cs CorbolLink.cs CorbolAi.cs Import.cs Track.cs Updater.cs
+  CorbolMusic.cs Abc.cs Score.cs Midi.cs Perform.cs Canto.cs Audio.cs Synth.cs SoundFont.cs Live.cs LiveUi.cs Mic.cs Mixer.cs Lesson.cs PianoMic.cs Fingering.cs Export.cs Tabs.cs Ai.cs Edit.cs Sections.cs ScoreUi.cs Lang.cs Version.cs CorbolLink.cs CorbolAi.cs CorbolAiForm.cs AiHost.cs Import.cs Track.cs Updater.cs
 if errorlevel 1 (
   echo Compilazione fallita.
   exit /b 1

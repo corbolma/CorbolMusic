@@ -760,6 +760,43 @@ namespace Corbol
             }
         }
 
+        // Velocità di scrittura di llama-server (token al secondo), misurata da lui stesso: una risposta breve a
+        // temperatura 0, esclusi l'avvio e la lettura della domanda. Bloccante; per "Misura la velocità".
+        public double MeasureSpeed(CancellationToken cancel)
+        {
+            SpeedRun(8, cancel);   // la prima risposta è sempre più lenta: scalda il motore
+            return SpeedRun(160, cancel);
+        }
+
+        double SpeedRun(int maxTokens, CancellationToken cancel)
+        {
+            var b = new Dictionary<string, object>
+            {
+                { "model", Model },
+                { "messages", new object[] { new Dictionary<string, object> { { "role", "user" }, { "content", "Write a paragraph of about 120 words about lighthouses." } } } },
+                { "max_tokens", maxTokens }, { "temperature", 0.0 }, { "stream", false },
+                { "chat_template_kwargs", new Dictionary<string, object> { { "enable_thinking", false } } }
+            };
+            var req = (HttpWebRequest)WebRequest.Create(BaseUrl.TrimEnd('/') + "/chat/completions");
+            req.Method = "POST";
+            req.ContentType = "application/json";
+            req.Headers[HttpRequestHeader.Authorization] = "Bearer " + ApiKey;
+            req.Proxy = null;
+            req.Timeout = req.ReadWriteTimeout = 300000;
+            byte[] data = Encoding.UTF8.GetBytes(AiJson.Json.Serialize(b));
+            using (cancel.Register(req.Abort))
+            {
+                using (var s = req.GetRequestStream()) s.Write(data, 0, data.Length);
+                using (var resp = req.GetResponse())
+                using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                {
+                    object v = AiJson.Get(AiJson.Parse(sr.ReadToEnd()), "timings", "predicted_per_second");
+                    if (v == null) throw new Exception(AiCore.T("llama-server non ha indicato la velocità.", "llama-server did not report the speed."));
+                    return Convert.ToDouble(v, CultureInfo.InvariantCulture);
+                }
+            }
+        }
+
         // Modelli disponibili (GET <BaseUrl>/models): per proporli nelle impostazioni. Bloccante.
         public List<string> ListModels()
         {
@@ -818,6 +855,7 @@ namespace Corbol
             new AiPreset { Id = "mistral", Name = "Mistral", Url = "https://api.mistral.ai/v1", ModelHint = "mistral-large-latest", KeyPage = "https://console.mistral.ai/api-keys" },
             new AiPreset { Id = "openrouter", Name = "OpenRouter", Url = "https://openrouter.ai/api/v1", ModelHint = "anthropic/claude-sonnet-5.5", KeyPage = "https://openrouter.ai/keys" },
             new AiPreset { Id = "groq", Name = "Groq", Url = "https://api.groq.com/openai/v1", ModelHint = "llama-3.3-70b-versatile", KeyPage = "https://console.groq.com/keys" },
+            new AiPreset { Id = "qwen", Name = "Qwen (Alibaba Cloud)", Url = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", ModelHint = "qwen-plus", KeyPage = "https://bailian.console.alibabacloud.com/?apiKey=1" },
             new AiPreset { Id = "ollama", Name = "Ollama", Url = "http://localhost:11434/v1", ModelHint = "qwen3", NeedsKey = false, Local = true },
             new AiPreset { Id = "lmstudio", Name = "LM Studio", Url = "http://localhost:1234/v1", ModelHint = "", NeedsKey = false, Local = true },
         };
@@ -1174,6 +1212,25 @@ namespace Corbol
 
         public bool Active { get { return Level != Off; } }
         public int Count { get { lock (gate) return byHolder.Count; } }
+
+        // Una riga della tabella: segnaposto, tipo, valore vero; Secret = non torna mai in chiaro nel testo
+        public sealed class Entry
+        {
+            public string Holder, Kind, Value;
+            public bool Secret;
+            public int Number;
+        }
+
+        // Copia della tabella di questa sessione, per mostrarla all'utente (CorbolAiForm.cs): per tipo e numero
+        public List<Entry> Entries()
+        {
+            lock (gate)
+                return byHolder.Select(kv => new Entry
+                {
+                    Holder = kv.Key, Kind = kindOf[kv.Key], Value = kv.Value, Secret = SecretKinds.Contains(kindOf[kv.Key]),
+                    Number = int.Parse(kv.Key.Substring(kv.Key.LastIndexOf('_') + 1).TrimEnd(']'), CultureInfo.InvariantCulture)
+                }).OrderBy(e => e.Kind, StringComparer.Ordinal).ThenBy(e => e.Number).ToList();
+        }
 
         // Valore → segnaposto (lo stesso se il valore c'è già). Valori vuoti o troppo corti non si nascondono.
         string Hold(string real, string kind)
