@@ -2032,6 +2032,10 @@ namespace Corbol
             "openai.preset", "openai.url", "openai.key", "openai.model", "anon.level", "anon.words", "private.local"
         };
 
+        // La memoria delle risposte (%LOCALAPPDATA%\Corbol\brain): una sola per tutte le app, quindi l'interruttore è
+        // sempre qui, anche per le app che tengono impostazioni proprie
+        public static bool Brain { get { return Get("brain", "1") == "1"; } set { Set("brain", value ? "1" : "0"); } }
+
         static string path;
         public static string FilePath
         {

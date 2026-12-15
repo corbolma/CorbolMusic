@@ -140,7 +140,7 @@ namespace Corbol
         readonly float scale;
         readonly Panel body = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
         readonly ToolTip tips = new ToolTip { AutoPopDelay = 15000 };
-        readonly CheckBox chOn = new CheckBox(), chWeb = new CheckBox(), chGpu = new CheckBox(), chShared = new CheckBox();
+        readonly CheckBox chOn = new CheckBox(), chWeb = new CheckBox(), chGpu = new CheckBox(), chShared = new CheckBox(), chBrain = new CheckBox();
         readonly RadioButton rCode = new RadioButton(), rClaude = new RadioButton(), rOpen = new RadioButton(), rLocal = new RadioButton();
         readonly ComboBox cCodeModel = new ComboBox(), cAccount = List(), cClaudeModel = new ComboBox(), cEffort = List();
         readonly ComboBox cPreset = List(), cModel = new ComboBox(), cLocalModel = List(), cAnon = List();
@@ -203,6 +203,7 @@ namespace Corbol
             x0 = Col; y = top;
             BuildLocal();
             BuildOptions();
+            BuildMemory();
             int end = Math.Max(leftEnd, y);
             body.Controls.Add(new Label { Location = new Point(S(Col - 6), S(top)), Size = new Size(1, S(end - top - 6)), BackColor = Color.Gainsboro });
 
@@ -407,6 +408,15 @@ namespace Corbol
             }
         }
 
+        // La memoria delle risposte: un interruttore solo per tutte le app e per tutti i servizi (AiStore.Brain)
+        void BuildMemory()
+        {
+            Title(T("Memoria (tutte le app Corbol)", "Memory (all Corbol apps)"));
+            Check(chBrain, T("Ricorda le risposte e riusale senza richiederle all'IA", "Remember the answers and reuse them without asking the AI again"), Left0);
+            Note(T("Vale per tutte le app e tutti i servizi. Per ora la usa il Lisp di CorbolPrompt, con (know ...). Le risposte restano su questo PC, in file leggibili; password e chiavi riconosciute non si salvano. Spegnerla non cancella niente.",
+                   "It applies to all the apps and services. For now it is used by CorbolPrompt's Lisp, with (know ...). The answers stay on this PC, in readable files; recognized passwords and keys are not saved. Turning it off deletes nothing."), 38, 420);
+        }
+
         // In fondo, sempre visibili: impostazioni comuni, prova, OK e Annulla
         void BuildFoot(int end)
         {
@@ -485,6 +495,7 @@ namespace Corbol
             loading = true;
             chShared.Checked = SharedSaved();
             chShared.Enabled = host.SharedAllowed && !host.SharedOnly;
+            chBrain.Checked = AiStore.Brain;
             string on = host.Get("ai.enabled");
             chOn.Checked = on == "1" || (on != "0" && host.DefaultEnabled);
             if (local != null)
@@ -570,6 +581,7 @@ namespace Corbol
             }
             foreach (var kv in optionBoxes)
                 if (kv.Key.Enabled && kv.Key.Get() != kv.Value.Checked) kv.Key.Set(kv.Value.Checked);
+            if (AiStore.Brain != chBrain.Checked) AiStore.Brain = chBrain.Checked;
             saved = true;
             host.Save();
             if (host.Changed != null) host.Changed();
