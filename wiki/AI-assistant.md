@@ -30,3 +30,8 @@ With Claude Code, if you have several subscriptions with different logins, the *
 
 ## What is sent
 The chosen service receives: the ABC text of the tab's tune, your request, that tab's conversation and, in [[Lessons]], the run statistics for the AI teacher. Nothing else from the PC.
+
+## Memory (all Corbol apps)
+*Since 0.9.1.* In the assistant settings the box **Remember the answers and reuse them without asking the AI again** turns the memory on or off. There is one switch for all the apps and services, and it is on at first.
+
+For now only **CorbolPrompt**'s Lisp tab uses it, with `(know "question")`: CorbolMusic neither saves nor reuses answers. The answers stay on this PC, in readable files (`%LOCALAPPDATA%\Corbol\brain`); recognized passwords and keys are not saved. Turning it off deletes nothing. See [the memory](https://github.com/corbolma/CorbolPrompt/wiki/Lisp-guide#the-memory) in CorbolPrompt's wiki.

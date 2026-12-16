@@ -48,7 +48,7 @@ Scarica `CorbolMusic-Setup-X.Y.Z.exe` dalla pagina [Releases](https://github.com
 
 ### Assistente IA e dati personali
 
-**Assistente IA e dati personali.** Verso i servizi in rete (Claude, Claude Code, OpenAI, Mistral...) nome del PC e dell'utente, email, telefoni, IBAN, codici fiscali e chiavi partono come segnaposti e tornano veri solo sul PC. Con **Stesse impostazioni in tutte le app Corbol** servizio, chiavi, modelli e dati personali sono in comune con le altre app (`%APPDATA%\Corbol\ai.txt`, chiavi cifrate); si possono scegliere anche da CorbolSuite, pulsante **Assistente IA**. CorbolMusic non ha l'assistente locale: se è quello scelto nelle impostazioni comuni, te lo dice invece di usare un servizio in rete.
+**Assistente IA e dati personali.** Verso i servizi in rete (Claude, Claude Code, OpenAI, Mistral...) nome del PC e dell'utente, email, telefoni, IBAN, codici fiscali e chiavi partono come segnaposti e tornano veri solo sul PC. Con **Stesse impostazioni in tutte le app Corbol** servizio, chiavi, modelli e dati personali sono in comune con le altre app (`%APPDATA%\Corbol\ai.txt`, chiavi cifrate); si possono scegliere anche da CorbolSuite, pulsante **Assistente IA**. CorbolMusic non ha l'assistente locale: se è quello scelto nelle impostazioni comuni, te lo dice invece di usare un servizio in rete. L'interruttore **Memoria** è comune a tutte le app: per ora la memoria la usa CorbolPrompt.
 
 ---
 
@@ -74,4 +74,4 @@ MIT License - Copyright © 2026 Mauro Corboli
 
 ### AI assistant and personal data
 
-**AI assistant and personal data.** Towards online services (Claude, Claude Code, OpenAI, Mistral...) the PC and user name, emails, phone numbers, IBANs, tax codes and keys leave as placeholders and come back real only on this PC. With **Same settings in all Corbol apps** service, keys, models and personal data are shared with the other apps (`%APPDATA%\Corbol\ai.txt`, keys encrypted); they can also be chosen from CorbolSuite, **AI assistant** button. CorbolMusic has no local assistant: if that is the shared choice, it tells you instead of using an online service.
+**AI assistant and personal data.** Towards online services (Claude, Claude Code, OpenAI, Mistral...) the PC and user name, emails, phone numbers, IBANs, tax codes and keys leave as placeholders and come back real only on this PC. With **Same settings in all Corbol apps** service, keys, models and personal data are shared with the other apps (`%APPDATA%\Corbol\ai.txt`, keys encrypted); they can also be chosen from CorbolSuite, **AI assistant** button. CorbolMusic has no local assistant: if that is the shared choice, it tells you instead of using an online service. The **Memory** switch is shared by all the apps: for now the memory is used by CorbolPrompt.
