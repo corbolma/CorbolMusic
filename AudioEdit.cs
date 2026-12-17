@@ -433,6 +433,22 @@ namespace CorbolMusic
             Changed();
         }
 
+        // Sposta il cursore; extend: sposta invece un bordo della selezione, l'altro resta fermo
+        public void Step(long delta, bool extend)
+        {
+            long p;
+            if (extend)
+            {
+                if (anchor != SelA && anchor != SelB) anchor = delta < 0 ? SelB : SelA;
+                p = (anchor == SelA ? SelB : SelA) + delta;
+            }
+            else p = (delta < 0 ? SelA : SelB) + delta;
+            p = Math.Max(0, Math.Min(Doc.Length, p));
+            if (!extend) anchor = p;
+            Select(anchor, p);
+            Show(p);
+        }
+
         void Changed() { Invalidate(); var h = SelectionChanged; if (h != null) h(); }
 
         public void SetView(double first, double perPixel)
@@ -605,8 +621,8 @@ namespace CorbolMusic
         readonly AudioEditView view;
         readonly AudioDocPlayer player = new AudioDocPlayer();
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 30 };
-        readonly ToolStripButton bPlay, bCut, bCopy, bPaste, bDelete, bKeep, bUndo, bRedo, bIn, bOut, bFit;
-        readonly ToolStripDropDownButton bAdd, bSound, bSave;
+        readonly ToolStripButton bPlay, bCut, bCopy, bPaste, bDelete, bKeep, bUndo, bRedo, bIn, bOut, bFit, bBack, bNext;
+        readonly ToolStripDropDownButton bAdd, bSound, bSave, bStep;
         readonly ToolStripMenuItem miTrack;
         readonly List<State> states = new List<State> { new State { Doc = AudioDoc.Empty } };
         readonly HashSet<string> sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // registrazioni aperte: non si sovrascrivono
@@ -643,6 +659,17 @@ namespace CorbolMusic
             bAdd.DropDownItems.Add(Item(L.T("Nel punto del cursore...", "At the cursor..."), null, () => AddDialog(true)));
             tool.Items.Add(new ToolStripSeparator());
             bPlay = Btn(Glyphs.Play, L.T("Ascolta", "Listen"), L.T("Ascolta la selezione, o dal cursore in poi (Spazio)", "Play the selection, or from the cursor on (Space)"), TogglePlay);
+            string more = L.T("\nCon Ctrl: 10 passi · con Maiusc: allarga o stringe la selezione", "\nWith Ctrl: 10 steps · with Shift: extends or shrinks the selection");
+            bBack = Btn('\uE76B', null, L.T("Indietro di un passo (←)", "Back one step (←)") + more, () => StepBy(-1, ModifierKeys));
+            bStep = new ToolStripDropDownButton { DisplayStyle = ToolStripItemDisplayStyle.Text, ToolTipText = L.T("Di quanto si sposta il cursore a ogni passo", "How far the cursor moves at each step") };
+            tool.Items.Add(bStep);
+            bNext = Btn('\uE76C', null, L.T("Avanti di un passo (→)", "Forward one step (→)") + more, () => StepBy(1, ModifierKeys));
+            for (int i = 0; i < StepSizes.Length; i++)
+            {
+                int n = i;
+                bStep.DropDownItems.Add(Item(StepName(n), null, () => SetStep(n)));
+            }
+            SetStep(Settings.Get("audioStep", DefaultStep));
             tool.Items.Add(new ToolStripSeparator());
             bCut = Btn('\uE8C6', L.T("Taglia", "Cut"), "Ctrl+X", () => CopySelection(true));
             bCopy = Btn('\uE8C8', L.T("Copia", "Copy"), "Ctrl+C", () => CopySelection(false));
@@ -739,6 +766,54 @@ namespace CorbolMusic
             return m;
         }
 
+        // ---------- passi ----------
+
+        // Nell'audio non ci sono fotogrammi: valgono 1/25 di secondo, o 1/30, come nei video
+        static readonly int[] StepSizes = { 44, 441, AudioDoc.Rate / 25, AudioDoc.Rate / 25 * 5, AudioDoc.Rate / 25 * 10, AudioDoc.Rate / 30, AudioDoc.Rate, AudioDoc.Rate * 5 };
+        const int DefaultStep = 2;
+        int step = DefaultStep;
+
+        static string StepName(int i)
+        {
+            switch (i)
+            {
+                case 0: return L.T("1 millesimo di secondo", "1 millisecond");
+                case 1: return L.T("1 centesimo di secondo", "1 hundredth of a second");
+                case 2: return L.T("1 fotogramma (1/25 s)", "1 frame (1/25 s)");
+                case 3: return L.T("5 fotogrammi (1/5 s)", "5 frames (1/5 s)");
+                case 4: return L.T("10 fotogrammi (2/5 s)", "10 frames (2/5 s)");
+                case 5: return L.T("1 fotogramma (1/30 s)", "1 frame (1/30 s)");
+                case 6: return L.T("1 secondo", "1 second");
+                default: return L.T("5 secondi", "5 seconds");
+            }
+        }
+
+        // Campioni in un fotogramma, o 0 se il passo scelto non è in fotogrammi
+        int FrameSize { get { return step == 5 ? AudioDoc.Rate / 30 : step >= 2 && step <= 4 ? AudioDoc.Rate / 25 : 0; } }
+
+        void SetStep(int i)
+        {
+            step = i < 0 || i >= StepSizes.Length ? DefaultStep : i;
+            for (int n = 0; n < bStep.DropDownItems.Count; n++) ((ToolStripMenuItem)bStep.DropDownItems[n]).Checked = n == step;
+            bStep.Text = StepName(step);
+            if (Settings.Get("audioStep", DefaultStep) != step) Settings.Set("audioStep", step);
+            if (bSave != null) UpdateUi();
+        }
+
+        // Durante l'ascolto si ferma e si parte dal punto che si sta sentendo
+        void StepBy(int dir, Keys mods)
+        {
+            if (loading || saving || Doc.Length == 0) return;
+            bool extend = (mods & Keys.Shift) != 0;
+            if (player.Playing)
+            {
+                long p = player.Position;
+                StopPlay();
+                if (!extend) view.Select(p, p);
+            }
+            view.Step((long)dir * StepSizes[step] * ((mods & Keys.Control) != 0 ? 10 : 1), extend);
+        }
+
         // ---------- stato ----------
 
         const int Unit = 64;   // campioni per unità della barra di scorrimento
@@ -764,17 +839,17 @@ namespace CorbolMusic
             bPlay.Image = playing ? stopImage ?? (stopImage = Glyphs.Make(Glyphs.Stop, S(18), Color.FromArgb(40, 40, 40))) : playImage ?? (playImage = bPlay.Image);
             bCut.Enabled = bCopy.Enabled = bDelete.Enabled = bKeep.Enabled = sel;
             bPaste.Enabled = idle && clip != null;
-            bSound.Enabled = bSave.Enabled = bIn.Enabled = bOut.Enabled = bFit.Enabled = any;
+            bSound.Enabled = bSave.Enabled = bIn.Enabled = bOut.Enabled = bFit.Enabled = bBack.Enabled = bNext.Enabled = bStep.Enabled = any;
             bUndo.Enabled = idle && at > 0;
             bRedo.Enabled = idle && at < states.Count - 1;
             string total = T(Doc.Length);
             sSel.Text = Doc.Length == 0 ? "" : view.HasSelection ? L.F("Selezione {0} - {1} ({2}) · totale {3}", "Selection {0} - {1} ({2}) · total {3}", T(view.SelA), T(view.SelB), T(view.SelB - view.SelA), total)
-                : L.F("Cursore {0} · totale {1}", "Cursor {0} · total {1}", T(view.SelA), total);
+                : L.F("Cursore {0}{2} · totale {1}", "Cursor {0}{2} · total {1}", T(view.SelA), total, FrameSize == 0 ? "" : L.F(" (fotogramma {0})", " (frame {0})", view.SelA / FrameSize));
             Text = (Modified ? "* " : "") + (savedPath != null ? Path.GetFileName(savedPath) + " - " : "") + L.T("Taglia e unisci audio", "Cut and join audio");
         }
         Image playImage, stopImage;
 
-        static string T(long samples) { return AudioEditView.Time((double)samples / AudioDoc.Rate, 2); }
+        static string T(long samples) { return AudioEditView.Time((double)samples / AudioDoc.Rate, 3); }
 
         // Una modifica: versione nuova, con la selezione com'era e come diventa
         void Change(AudioDoc d, long a, long b, string info)
@@ -1043,14 +1118,8 @@ namespace CorbolMusic
                 case Keys.Control | Keys.Shift | Keys.S: Save(true, null); return true;
                 case Keys.Home: view.Select(0, 0); view.Show(0); return true;
                 case Keys.End: view.Select(Doc.Length, Doc.Length); view.Show(Doc.Length); return true;
-                case Keys.Left: case Keys.Right:
-                    {
-                        long p = (long)(view.SelA + (k == Keys.Right ? 1 : -1) * Math.Max(1, view.PerPixel * 2));
-                        p = Math.Max(0, Math.Min(Doc.Length, p));
-                        view.Select(p, p);
-                        view.Show(p);
-                        return true;
-                    }
+                case Keys.Left: case Keys.Control | Keys.Left: case Keys.Shift | Keys.Left: case Keys.Control | Keys.Shift | Keys.Left: StepBy(-1, k); return true;
+                case Keys.Right: case Keys.Control | Keys.Right: case Keys.Shift | Keys.Right: case Keys.Control | Keys.Shift | Keys.Right: StepBy(1, k); return true;
             }
             return base.ProcessCmdKey(ref msg, k);
         }

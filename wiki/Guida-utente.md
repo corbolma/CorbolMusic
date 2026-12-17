@@ -93,6 +93,9 @@ Pulsante **✂ Taglia audio** nella barra in alto, oppure le forbici sulla barra
 |---|---|
 | trascina sulla forma d'onda | seleziona un tratto (Maiusc+clic lo allunga, doppio clic prende tutto il pezzo tra due tagli) |
 | Spazio | ascolta la selezione, o dal cursore in poi |
+| ← / → | indietro / avanti di un passo: un fotogramma (1/25 di secondo), o quello scelto tra i pulsanti ◀ ▶ (da 1 millesimo a 5 secondi); durante l'ascolto si ferma e parte da lì |
+| Ctrl+← / Ctrl+→ | 10 passi |
+| Maiusc+← / Maiusc+→ | allarga o stringe la selezione di un passo (con Ctrl: 10) |
 | Ctrl+X / Ctrl+C / Ctrl+V | taglia / copia / incolla nel punto del cursore o al posto della selezione |
 | Canc | elimina il tratto e unisce quello che resta |
 | Ctrl+T | tiene solo il tratto scelto |

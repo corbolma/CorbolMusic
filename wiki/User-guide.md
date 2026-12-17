@@ -93,6 +93,9 @@ A bar above the score with the waveform. ▶ plays it; **speed** goes from 50% t
 |---|---|
 | drag on the waveform | select a section (Shift+click extends it, double-click takes the whole piece between two cuts) |
 | Space | play the selection, or from the cursor on |
+| ← / → | back / forward one step: one frame (1/25 of a second), or the step chosen between the ◀ ▶ buttons (from 1 millisecond to 5 seconds); while listening, it stops and starts from there |
+| Ctrl+← / Ctrl+→ | 10 steps |
+| Shift+← / Shift+→ | extend or shrink the selection by one step (with Ctrl: 10) |
 | Ctrl+X / Ctrl+C / Ctrl+V | cut / copy / paste at the cursor or in place of the selection |
 | Del | delete the section and join what is left |
 | Ctrl+T | keep only the selection |
