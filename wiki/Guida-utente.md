@@ -55,6 +55,21 @@ Clic su una nota (o su una nota di un accordo) per selezionarla:
 
 Clic in un punto vuoto seleziona la battuta di quella voce; trascinando, con Maiusc+clic o Maiusc+← → se ne prendono di più, anche di più voci: gli stessi tasti traspongono o svuotano tutta la sezione. Il tasto destro apre un menu con alterazioni, durate e richieste pronte per l'assistente. La durata delle battute non cambia mai; ogni modifica si annulla con **Ctrl+Z** e si rifà con **Ctrl+Y**.
 
+### Tagliare, copiare e incollare battute
+Seleziona una o più battute (anche di più voci), poi usa i tasti o il menu del tasto destro:
+
+| Tasti | Azione |
+|---|---|
+| Ctrl+C | copia le battute |
+| Ctrl+X | taglia: con **tutte le voci** selezionate le battute spariscono, altrimenti restano pause |
+| Ctrl+V | incolla al posto delle battute selezionate (senza selezione: in fondo al brano) |
+| Ctrl+Maiusc+V | incolla prima delle battute selezionate; le altre voci ricevono pause |
+
+- Con una sola nota selezionata si lavora su **tutta la sua battuta**.
+- Si può incollare in un'altra scheda: le note suonano uguali anche se la tonalità è diversa, e le parole (`w:`) seguono le note. Un brano nuovo e vuoto prende voci, tempo e tonalità delle battute incollate.
+- Il tempo deve essere lo stesso (battute in 3/4 non entrano in un brano in 4/4) e la batteria si incolla solo sulla batteria.
+- I segni di ritornello non si copiano. I finali alternativi (1. e 2.) si tolgono dal codice ABC o con l'assistente.
+
 ## Suonare e registrare
 - **Tastiera MIDI**: si apre da sola (**⋯ → Tastiera MIDI** per sceglierla)
 - **Tastiera sullo schermo** (pulsante della tastiera) o **tasti del PC**: A W S E D F T G Y H U J K, con Z/X per cambiare ottava
@@ -70,6 +85,25 @@ Quello che suoni si sente subito con lo strumento scelto. **Registra** (R) parte
 
 ## Base audio
 Una barra sopra lo spartito con la forma d'onda. ▶ la suona; la **velocità** va dal 50% al 120% senza cambiare l'intonazione; trascinando sulla forma d'onda scegli un tratto **A-B** da ripetere. Per suonarla insieme allo spartito premi **⌖ Battuta 1** sull'attacco del brano (la freccia regola di ±20/100 ms): con **🔗 Segui lo spartito** la base parte con *Suona* e con la lezione «A tempo». Il tempo ♩ del brano deve essere quello della registrazione. La decodifica usa Media Foundation di Windows.
+
+## Tagliare e unire audio (MP3)
+Pulsante **✂ Taglia audio** nella barra in alto, oppure le forbici sulla barra della base audio. Trascina nella finestra uno o più file (`.mp3`, `.m4a`, `.wav`...): si mettono uno dopo l'altro, in ordine di nome.
+
+| Tasti | Azione |
+|---|---|
+| trascina sulla forma d'onda | seleziona un tratto (Maiusc+clic lo allunga, doppio clic prende tutto il pezzo tra due tagli) |
+| Spazio | ascolta la selezione, o dal cursore in poi |
+| Ctrl+X / Ctrl+C / Ctrl+V | taglia / copia / incolla nel punto del cursore o al posto della selezione |
+| Canc | elimina il tratto e unisce quello che resta |
+| Ctrl+T | tiene solo il tratto scelto |
+| Ctrl+Z / Ctrl+Y | annulla / ripete |
+| rotella, Maiusc+rotella | ingrandisce, scorre |
+| Ctrl+S / Ctrl+Maiusc+S | salva / salva con nome, in MP3 (256 kbps) o WAV |
+
+- **Dissolvenze e volume**: in entrata e in uscita (senza selezione: i primi o gli ultimi 3 secondi), più forte, più piano, al massimo senza distorcere.
+- Le linee arancioni sono i punti di taglio: lì c'è sempre una dissolvenza incrociata di pochi millisecondi, per non sentire "clic".
+- Le registrazioni originali non cambiano mai: si salva in un file nuovo. L'MP3 viene ricodificato, con una perdita di qualità minima; per non perdere niente salva in WAV.
+- **Salva → Salva e usa come base del brano** mette il risultato sopra lo spartito. Ogni registrazione può durare al massimo 30 minuti.
 
 ## Esportare
 Menu **Esporta**:

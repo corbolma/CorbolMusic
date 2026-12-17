@@ -692,7 +692,7 @@ namespace CorbolMusic
         readonly ToolStrip trackStrip = new ToolStrip();
         ToolStripControlHost trackHost;
         readonly TrackView trackView = new TrackView();
-        readonly ToolStripButton tkPlay = new ToolStripButton(), tkLoop = new ToolStripButton { CheckOnClick = true }, tkSync = new ToolStripButton { CheckOnClick = true }, tkClose = new ToolStripButton();
+        readonly ToolStripButton tkPlay = new ToolStripButton(), tkLoop = new ToolStripButton { CheckOnClick = true }, tkSync = new ToolStripButton { CheckOnClick = true }, tkCut = new ToolStripButton(), tkClose = new ToolStripButton();
         readonly ToolStripSplitButton tkBar1 = new ToolStripSplitButton();
         readonly ToolStripLabel tkName = new ToolStripLabel(), tkTime = new ToolStripLabel();
         readonly ToolStripComboBox tkSpeed = new ToolStripComboBox(), tkVol = new ToolStripComboBox();
@@ -757,9 +757,12 @@ namespace CorbolMusic
             tkBar1.DropDownItems.Add("+100 ms", null, delegate { TrackNudge(100); });
             tkSync.Checked = Settings.Get("track.sync", true);
             tkSync.CheckedChanged += delegate { Settings.Set("track.sync", tkSync.Checked); UpdateTrackUi(); };
+            tkCut.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            tkCut.Image = Glyphs.Make('\uE8C6', S(18), Color.FromArgb(124, 58, 237));
+            tkCut.Click += delegate { if (track != null) ShowAudioEdit(track.Path); };
             tkClose.Text = "✕";
             tkClose.Click += delegate { TrackRemove(); };
-            trackStrip.Items.AddRange(new ToolStripItem[] { tkName, tkPlay, trackHost, tkTime, tkSpeed, tkVol, tkLoop, new ToolStripSeparator(), tkBar1, tkSync, new ToolStripSeparator(), tkClose });
+            trackStrip.Items.AddRange(new ToolStripItem[] { tkName, tkPlay, trackHost, tkTime, tkSpeed, tkVol, tkLoop, new ToolStripSeparator(), tkBar1, tkSync, new ToolStripSeparator(), tkCut, tkClose });
             trackPanel.Controls.Add(trackStrip);
             trackStrip.Resize += delegate { FitTrackView(); };
             trackStrip.ItemAdded += delegate { FitTrackView(); };
@@ -807,6 +810,7 @@ namespace CorbolMusic
                                      "The track starts with “Play” and with the “In time” lesson, from the same bar and at the same speed. The tune's tempo (♩) must match the recording.");
             tkSpeed.ToolTipText = L.T("Velocità della base (l'intonazione non cambia)", "Track speed (the pitch does not change)");
             tkVol.ToolTipText = L.T("Volume della base", "Track volume");
+            tkCut.ToolTipText = L.T("Taglia e unisci: apri la registrazione nel montaggio audio", "Cut and join: open the recording in the audio editor");
             tkClose.ToolTipText = L.T("Togli la base audio da questo brano", "Remove the backing track from this tune");
             UpdateTrackUi();
             FitTrackView();

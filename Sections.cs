@@ -210,12 +210,14 @@ V2 B6: d2 f2 e4
         }
 
         // Note e durate di una battuta, per verificare che non sia cambiata
-        static string Sound(Measure m)
+        public static string Sound(Measure m)
         {
             return string.Join(" ", m.Elems.Select(e => e.Start + ":" + e.Dur + ":" + string.Join(",", e.Notes.Select(h => h.Midi))));
         }
 
         static readonly string[] Dyns = { "ppp", "pp", "p", "mp", "mf", "f", "ff", "fff" };
+
+        public static string NearestDynamic(int velocity) { return Dyns.OrderBy(x => Math.Abs(AbcParser.DynVelocity(x) - velocity)).First(); }
 
         // Una dinamica in ABC vale fino alla prossima: se la sezione l'ha cambiata, la battuta dopo riprende quella che aveva
         string KeepDynamics(Tune t, Tune t2, string text)
@@ -229,7 +231,7 @@ V2 B6: d2 f2 e4
                 var o = t.Voices[v].Measures[m].Elems.FirstOrDefault();
                 var c = cm.Elems.FirstOrDefault();
                 if (o == null || c == null || o.Velocity == c.Velocity || c.Dyn != null || cm.SrcStart < 0) continue;
-                string d = Dyns.OrderBy(x => Math.Abs(AbcParser.DynVelocity(x) - o.Velocity)).First();
+                string d = NearestDynamic(o.Velocity);
                 edits.Add(new TextEdit(cm.SrcStart, cm.SrcStart, "!" + d + "!"));
             }
             return edits.Count == 0 ? text : TextEdit.Apply(text, edits);

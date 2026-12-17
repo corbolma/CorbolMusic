@@ -140,9 +140,80 @@ namespace CorbolMusic
             if (next > 0) SetNoteLength(next);
         }
 
+        // ---------- taglia, copia e incolla battute ----------
+
+        BarClip barClip;   // battute copiate: valgono per tutte le schede
+
+        void ScoreMessage(string s, bool beep)
+        {
+            sInfo.Text = s;
+            if (beep) System.Media.SystemSounds.Beep.Play();
+        }
+
+        string ScoreText()
+        {
+            if (parseTimer.Enabled) Reparse();   // posizioni aggiornate se si stava scrivendo nel codice
+            return editor.Text.Replace("\r\n", "\n");
+        }
+
+        bool CopyBars()
+        {
+            if (recording || score.Picked == null) return false;
+            string text = ScoreText(), why;
+            if (score.Picked == null) return false;
+            var c = BarEdit.Copy(text, score.Picked, out why);
+            if (c == null) { ScoreMessage(why, true); return false; }
+            barClip = c;
+            ScoreMessage(L.T("Copiato: ", "Copied: ") + Section.Describe(tune, score.Picked, null, null), false);
+            return true;
+        }
+
+        void CutBars()
+        {
+            if (!CopyBars()) return;
+            var r = score.Picked;
+            string why, what = Section.Describe(tune, r, null, null);
+            bool removed = BarEdit.CutRemoves(tune, r);
+            string res = BarEdit.Cut(ScoreText(), r, out why);
+            if (res == null) { ScoreMessage(why, true); return; }
+            SetText(res);
+            int m = Math.Min(r.M0, tune.MeasureCount - 1);
+            PickBars(r.V0, r.V1, m, removed ? m : r.M1);
+            ScoreMessage((removed ? L.T("Tagliato: ", "Cut: ") : L.T("Tagliato, al suo posto ci sono pause: ", "Cut, with rests in its place: ")) + what, false);
+        }
+
+        // Senza una selezione, o con atEnd, si incolla in fondo al brano
+        void PasteBars(PasteMode mode, bool atEnd)
+        {
+            if (recording) return;
+            if (barClip == null) { ScoreMessage(L.T("Prima copia delle battute: selezionale e premi Ctrl+C.", "Copy some bars first: select them and press Ctrl+C."), true); return; }
+            string text = ScoreText(), why;
+            var c = barClip;
+            bool end = atEnd || score.Picked == null;
+            int v = score.Picked != null ? score.Picked.V0 : c.R.V0 + c.Voices <= tune.Voices.Count ? c.R.V0 : 0;
+            int m = end ? tune.MeasureCount : score.Picked.M0;
+            string res = BarEdit.Paste(text, c, v, m, end ? PasteMode.Replace : mode, out why);
+            if (res == null) { ScoreMessage(why, true); return; }
+            SetText(res);
+            PickBars(v, v + c.Voices - 1, m, m + c.Bars - 1);
+            score.ShowMeasure(m);
+            ScoreMessage(L.T("Incollato: ", "Pasted: ") + Section.Describe(tune, score.Picked, null, null), false);
+        }
+
+        void PickBars(int v0, int v1, int m0, int m1)
+        {
+            score.ClearSelection();
+            score.SelectRegion(new ScoreRegion { V0 = v0, V1 = Math.Min(v1, tune.Voices.Count - 1), M0 = m0, M1 = Math.Min(m1, tune.MeasureCount - 1) }, m0, 0);
+        }
+
         // Tasti con il fuoco sullo spartito
         bool ScoreKey(Keys k)
         {
+            if (!recording && (k == (Keys.Control | Keys.V) || k == (Keys.Control | Keys.Shift | Keys.V)))
+            {
+                PasteBars(k == (Keys.Control | Keys.V) ? PasteMode.Replace : PasteMode.Insert, false);
+                return true;
+            }
             if (score.Picked == null || recording) return false;
             switch (k)
             {
@@ -161,6 +232,8 @@ namespace CorbolMusic
                 case Keys.Control | Keys.Up: MoveNotes(MoveKind.Octave, 1); return true;
                 case Keys.Control | Keys.Down: MoveNotes(MoveKind.Octave, -1); return true;
                 case Keys.Delete: case Keys.Back: DeleteNotes(); return true;
+                case Keys.Control | Keys.C: CopyBars(); return true;
+                case Keys.Control | Keys.X: CutBars(); return true;
                 case Keys.Add: case Keys.Oemplus: case Keys.Oemplus | Keys.Shift: StepLength(1); return true;
                 case Keys.Subtract: case Keys.OemMinus: StepLength(-1); return true;
             }
@@ -229,6 +302,17 @@ namespace CorbolMusic
                 add(item(el == null ? L.T("Svuota la sezione (pause)", "Clear the section (rests)") : score.SelectedHead != null ? L.T("Togli la nota dall'accordo", "Remove the note from the chord") : L.T("Cancella (pausa)", "Delete (rest)"),
                     L.T("Canc", "Del"), DeleteNotes));
             }
+            add(new ToolStripSeparator());
+            bool one = score.Picked.M0 == score.Picked.M1;
+            string cut = one ? L.T("Taglia la battuta", "Cut the bar") : L.T("Taglia le battute", "Cut the bars");
+            if (!BarEdit.CutRemoves(tune, score.Picked)) cut += L.T(" (restano pause)", " (leaves rests)");
+            add(item(cut, "Ctrl+X", CutBars));
+            add(item(one ? L.T("Copia la battuta", "Copy the bar") : L.T("Copia le battute", "Copy the bars"), "Ctrl+C", () => CopyBars()));
+            var paste = new ToolStripMenuItem(L.T("Incolla battute", "Paste bars")) { Enabled = barClip != null };
+            paste.DropDownItems.Add(item(L.T("Al posto di queste", "In place of these"), "Ctrl+V", () => PasteBars(PasteMode.Replace, false)));
+            paste.DropDownItems.Add(item(L.T("Prima di queste", "Before these"), L.T("Ctrl+Maiusc+V", "Ctrl+Shift+V"), () => PasteBars(PasteMode.Insert, false)));
+            paste.DropDownItems.Add(item(L.T("In fondo al brano", "At the end of the tune"), null, () => PasteBars(PasteMode.Replace, true)));
+            add(paste);
             add(new ToolStripSeparator());
             add(SendToMenu(cur));   // tutto il brano: una sezione da sola non è un brano ABC completo
             add(new ToolStripSeparator());

@@ -150,6 +150,14 @@ namespace CorbolMusic
         public bool Drums;
         public Dictionary<string, int> DrumMap = new Dictionary<string, int>();
         public List<Measure> Measures = new List<Measure>();
+        public List<LyricLine> LyricLines = new List<LyricLine>();
+    }
+
+    // Riga w: nel testo (Start..End, a capo compreso) e le note a cui si riferisce: la stessa lista per le strofe di seguito
+    class LyricLine
+    {
+        public int Start, End, Verse, Extra;   // Extra: sillabe in più delle note
+        public List<Elem> Elems;
     }
 
     class Tune
@@ -327,7 +335,14 @@ namespace CorbolMusic
                                 break;
                             }
                         case 'w':
-                            if (inBody && cur != null) Lyrics(t, cur, trimmed.Substring(2));
+                            if (inBody && cur != null)
+                            {
+                                var ll = cur.Voice.LyricLines;
+                                var w = new LyricLine { Start = offset, End = Math.Min(lineStart, text.Length), Verse = cur.LyricVerse };
+                                w.Elems = cur.LyricVerse > 0 && ll.Count > 0 ? ll[ll.Count - 1].Elems : cur.LyricElems.ToList();
+                                w.Extra = Lyrics(t, cur, trimmed.Substring(2));
+                                ll.Add(w);
+                            }
                             break;
                         case 'X': case 'R': case 'Z': case 'N': case 'S': case 'O': case 'H': case 'A': case 'B': case 'D': case 'G': case 'F': case 'I': case 'P': case 'W': case 'U': case 'm': case 'r': case 's':
                             break;
@@ -879,7 +894,7 @@ namespace CorbolMusic
             return v;
         }
 
-        static void ReadLength(string s, ref int i, out int num, out int den)
+        public static void ReadLength(string s, ref int i, out int num, out int den)
         {
             num = 1; den = 1;
             if (i < s.Length && char.IsDigit(s[i])) num = Math.Max(1, ReadInt(s, ref i));
@@ -1106,7 +1121,7 @@ namespace CorbolMusic
         // spazio = nota dopo, "-" divide le sillabe, "_" tiene la sillaba sulla nota dopo, "*" salta una nota,
         // "~" spazio dentro la sillaba, "\-" trattino scritto, "|" va alla battuta dopo.
         // Più righe w: di seguito sono le strofe.
-        static void Lyrics(Tune t, VState vs, string text)
+        static int Lyrics(Tune t, VState vs, string text)
         {
             var els = vs.LyricElems;
             int verse = vs.LyricVerse++;
@@ -1173,6 +1188,7 @@ namespace CorbolMusic
             if (extra > 0 && t.Warnings.Count < 40)
                 t.Warnings.Add(L.F("Voce {0}: il testo \"{1}\" ha {2} sillabe in più delle note", "Voice {0}: the lyrics \"{1}\" have {2} more syllables than notes",
                     VoiceLabel(vs.Voice), text.Trim().Length > 30 ? text.Trim().Substring(0, 30) + "…" : text.Trim(), extra));
+            return extra;
         }
 
         // Controlli finali: chiavi automatiche, durata delle battute, numero di battute per voce

@@ -55,6 +55,21 @@ Click a note (or one note of a chord) to select it:
 
 Clicking an empty spot selects that voice's bar; drag, Shift+click or Shift+← → to take more, across voices too: the same keys transpose or clear the whole section. Right-click opens a menu with accidentals, durations and ready-made requests for the assistant. Bar lengths never change; every edit is undone with **Ctrl+Z** and redone with **Ctrl+Y**.
 
+### Cutting, copying and pasting bars
+Select one or more bars (across voices too), then use the keys or the right-click menu:
+
+| Keys | Action |
+|---|---|
+| Ctrl+C | copy the bars |
+| Ctrl+X | cut: with **all voices** selected the bars disappear, otherwise rests are left |
+| Ctrl+V | paste in place of the selected bars (nothing selected: at the end of the tune) |
+| Ctrl+Shift+V | paste before the selected bars; the other voices get rests |
+
+- With a single note selected, the commands work on **its whole bar**.
+- You can paste into another tab: the notes sound the same even if the key differs, and lyrics (`w:`) follow their notes. A new, empty tune takes the voices, meter and key of the pasted bars.
+- The meter must be the same (3/4 bars do not fit a 4/4 tune), and drums can only be pasted onto drums.
+- Repeat signs are not copied. Alternative endings (1. and 2.) are removed in the ABC code or with the assistant.
+
 ## Playing and recording
 - **MIDI keyboard**: opens by itself (**⋯ → MIDI keyboard** to choose it)
 - **On-screen keyboard** (keyboard button) or **PC keys**: A W S E D F T G Y H U J K, Z/X to change octave
@@ -70,6 +85,25 @@ What you play is heard right away with the chosen instrument. **Record** (R) sta
 
 ## Backing track
 A bar above the score with the waveform. ▶ plays it; **speed** goes from 50% to 120% without changing pitch; drag on the waveform to pick an **A-B** section to loop. To play it with the score press **⌖ Bar 1** on the start of the tune (the arrow adjusts by ±20/100 ms): with **🔗 Follow the score** the track starts with *Play* and with the “In time” lesson. The tune's ♩ tempo must match the recording. Decoding uses Windows Media Foundation.
+
+## Cutting and joining audio (MP3)
+**✂ Cut audio** button in the top toolbar, or the scissors on the backing track bar. Drop one or more files onto the window (`.mp3`, `.m4a`, `.wav`...): they are placed one after another, in name order.
+
+| Keys | Action |
+|---|---|
+| drag on the waveform | select a section (Shift+click extends it, double-click takes the whole piece between two cuts) |
+| Space | play the selection, or from the cursor on |
+| Ctrl+X / Ctrl+C / Ctrl+V | cut / copy / paste at the cursor or in place of the selection |
+| Del | delete the section and join what is left |
+| Ctrl+T | keep only the selection |
+| Ctrl+Z / Ctrl+Y | undo / redo |
+| wheel, Shift+wheel | zoom, scroll |
+| Ctrl+S / Ctrl+Shift+S | save / save as, MP3 (256 kbps) or WAV |
+
+- **Fades and volume**: fade in and out (nothing selected: the first or last 3 seconds), louder, softer, as loud as possible without distortion.
+- The orange lines are the cuts: each one always gets a crossfade of a few milliseconds, so no clicks are heard.
+- The original recordings never change: you save to a new file. MP3 is encoded again, with a minimal quality loss; save as WAV to lose nothing.
+- **Save → Save and use as the tune's backing track** puts the result above the score. Each recording can last at most 30 minutes.
 
 ## Exporting
 **Export** menu:

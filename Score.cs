@@ -260,7 +260,7 @@ namespace CorbolMusic
             return null;
         }
 
-        void ShowMeasure(int mi)
+        public void ShowMeasure(int mi)
         {
             foreach (var v in tune.Voices)
                 if (mi < v.Measures.Count && v.Measures[mi].Elems.Count > 0) { EnsureVisible(v.Measures[mi].Elems[0]); return; }

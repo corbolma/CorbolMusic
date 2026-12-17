@@ -116,7 +116,7 @@ namespace CorbolMusic
                 Console.WriteLine("samples=" + m.Tracker.Samples + " frames=" + m.Count + " peak=" + m.Tracker.Peak.ToString("0.0000") + " offsetMs=" + m.Tracker.MsOffset.ToString("0.0") + " notes=" + m.Snapshot(3000).Count);
                 return 0;
             }
-            if (args.Length > 0 && (args[0] == "/render" || args[0] == "/check" || args[0] == "/midi" || args[0] == "/ask" || args[0] == "/wav" || args[0] == "/play" || args[0] == "/rectest" || args[0] == "/pdf" || args[0] == "/png" || args[0] == "/musicxml" || args[0] == "/hum" || args[0] == "/edit" || args[0] == "/section" || args[0] == "/asksection" || args[0] == "/lessontest" || args[0] == "/pianotest" || args[0] == "/import" || args[0] == "/decode"))
+            if (args.Length > 0 && (args[0] == "/render" || args[0] == "/check" || args[0] == "/midi" || args[0] == "/ask" || args[0] == "/wav" || args[0] == "/play" || args[0] == "/rectest" || args[0] == "/pdf" || args[0] == "/png" || args[0] == "/musicxml" || args[0] == "/hum" || args[0] == "/edit" || args[0] == "/bars" || args[0] == "/section" || args[0] == "/asksection" || args[0] == "/lessontest" || args[0] == "/pianotest" || args[0] == "/import" || args[0] == "/decode" || args[0] == "/audiojoin"))
                 return CommandLine(args);
 
             try { SetProcessDPIAware(); } catch { }
@@ -200,6 +200,7 @@ namespace CorbolMusic
                     foreach (var w in it.Warnings.Take(10)) Console.WriteLine("WARN  " + w);
                     return it.Errors.Count > 0 ? 3 : 0;
                 }
+                if (args[0] == "/audiojoin") return AudioDoc.CliJoin(args);
                 if (args[0] == "/decode")
                 {
                     // /decode in.mp3 out.wav [velocità%] [da secondi] [durata secondi] : base audio decodificata e rallentata
@@ -254,6 +255,26 @@ namespace CorbolMusic
                         : NoteEdit.Move(tune, src, one, ehd, (MoveKind)Enum.Parse(typeof(MoveKind), args[5]), val, true, out why);
                     if (ed == null) { Console.WriteLine("NO " + why); return 1; }
                     string res = TextEdit.Apply(src, ed);
+                    File.WriteAllText(args[args.Length - 1], res, new UTF8Encoding(false));
+                    return 0;
+                }
+                if (args[0] == "/bars")
+                {
+                    // /bars file.abc v0-v1 b0-b1 cut out.abc : taglia
+                    // /bars file.abc v0-v1 b0-b1 replace|insert dest.abc voce battuta out.abc : copia e incolla (battuta oltre l'ultima = in fondo)
+                    string src = File.ReadAllText(args[1], Encoding.UTF8).Replace("\r\n", "\n"), why;
+                    var vr = args[2].Split('-').Select(int.Parse).ToArray();
+                    var br = args[3].Split('-').Select(int.Parse).ToArray();
+                    var reg = new ScoreRegion { V0 = vr[0] - 1, V1 = vr[vr.Length - 1] - 1, M0 = br[0] - 1, M1 = br[br.Length - 1] - 1 };
+                    string res;
+                    if (args[4] == "cut") res = BarEdit.Cut(src, reg, out why);
+                    else
+                    {
+                        var clip = BarEdit.Copy(src, reg, out why);
+                        res = clip == null ? null : BarEdit.Paste(File.ReadAllText(args[5], Encoding.UTF8).Replace("\r\n", "\n"), clip, int.Parse(args[6]) - 1, int.Parse(args[7]) - 1,
+                            args[4] == "insert" ? PasteMode.Insert : PasteMode.Replace, out why);
+                    }
+                    if (res == null) { Console.WriteLine("NO " + why); return 1; }
                     File.WriteAllText(args[args.Length - 1], res, new UTF8Encoding(false));
                     return 0;
                 }
@@ -578,7 +599,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
         readonly float scale;
         readonly ToolStrip tool = new ToolStrip();
         readonly ToolStripButton bNew = new ToolStripButton(), bOpen = new ToolStripButton(), bSave = new ToolStripButton(),
-            bPlay = new ToolStripButton(), bUndo = new ToolStripButton(), bRedo = new ToolStripButton(), bKeys = new ToolStripButton(), bZoomIn = new ToolStripButton(), bZoomOut = new ToolStripButton(), bCode = new ToolStripButton(), bMixer = new ToolStripButton();
+            bPlay = new ToolStripButton(), bUndo = new ToolStripButton(), bRedo = new ToolStripButton(), bKeys = new ToolStripButton(), bZoomIn = new ToolStripButton(), bZoomOut = new ToolStripButton(), bCode = new ToolStripButton(), bMixer = new ToolStripButton(), bAudioCut = new ToolStripButton();
         readonly ToolStripLabel lTime = new ToolStripLabel();
         readonly ToolStripDropDownButton bMore = new ToolStripDropDownButton(), bExport = new ToolStripDropDownButton();
         readonly ToolStripButton bUpdate = new ToolStripButton();   // compare solo quando c'è una versione nuova
@@ -774,6 +795,10 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             Btn(bPlay, Glyphs.Play, TogglePlay);
             bPlay.Font = new Font("Segoe UI Semibold", 9f);
             SetupRecButton();
+            Btn(bAudioCut, '\uE8C6', () => ShowAudioEdit());
+            bAudioCut.Image = Glyphs.Make('\uE8C6', S(20), Color.FromArgb(124, 58, 237));
+            bAudioCut.ForeColor = Color.FromArgb(124, 58, 237);
+            bAudioCut.Font = new Font("Segoe UI Semibold", 9f);
             tool.Items.Add(lTime);
             lTime.ForeColor = Color.DimGray;
             tool.Items.Add(new ToolStripSeparator());
@@ -823,6 +848,9 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             }
             bMore.DropDownItems.Add(lang);
 
+            var cutAudio = new ToolStripMenuItem(L.T("Taglia e unisci audio (MP3)...", "Cut and join audio (MP3)..."));
+            cutAudio.Click += delegate { ShowAudioEdit(); };
+            bMore.DropDownItems.Add(cutAudio);
             bMore.DropDownItems.Add(SoundMenu());
             bMore.DropDownItems.Add(MidiInMenu());
             var ai = new ToolStripMenuItem(L.T("Impostazioni dell'assistente...", "Assistant settings..."));
@@ -913,6 +941,8 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             bZoomOut.ToolTipText = L.T("Rimpicciolisci (Ctrl+rotellina)", "Zoom out (Ctrl+wheel)");
             bZoomIn.ToolTipText = L.T("Ingrandisci (Ctrl+rotellina)", "Zoom in (Ctrl+wheel)");
             bCode.Text = L.T("Codice ABC", "ABC code");
+            bAudioCut.Text = L.T("Taglia audio", "Cut audio");
+            bAudioCut.ToolTipText = L.T("Taglia e unisci audio: taglia, copia, incolla e unisci MP3 e altre registrazioni", "Cut and join audio: cut, copy, paste and join MP3s and other recordings");
             bMixer.Text = "Mixer";
             bMixer.ToolTipText = L.T("Volume di ogni voce (strumenti, mano destra e sinistra del pianoforte)", "Volume of each voice (instruments, piano right and left hand)");
             if (mixer != null) { mixer.ApplyTexts(); mixer.SetVoices(tune); }
