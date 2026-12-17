@@ -11,7 +11,7 @@ creates `CorbolMusic.exe` in the project folder. If the `corbolmusic.ico` icon i
 ```
 build.bat cli
 ```
-creates `CorbolMusic-cli.exe`, the console version for tests: `/check`, `/render` (score to PNG), `/midi`, `/wav`, `/play`, `/ask`, `/download`, `/rectest`, `/keytest`, `/edit`, `/section`, `/asksection`, `/pdf`, `/png`, `/musicxml`, `/import`, `/decode`, `/tracktest`, `/lessontest`, `/pianotest`. For example:
+creates `CorbolMusic-cli.exe`, the console version for tests: `/check`, `/render` (score to PNG), `/midi`, `/wav`, `/play`, `/ask`, `/download`, `/rectest`, `/keytest`, `/edit`, `/bars`, `/audiojoin`, `/section`, `/asksection`, `/pdf`, `/png`, `/musicxml`, `/import`, `/decode`, `/tracktest`, `/lessontest`, `/pianotest`. For example:
 ```
 CorbolMusic-cli.exe /check esempi\valzer-malinconico.abc
 CorbolMusic-cli.exe /render esempi\fra-martino-cantato.abc score.png
@@ -24,6 +24,7 @@ CorbolMusic-cli.exe /render esempi\fra-martino-cantato.abc score.png
 | `Abc.cs` | ABC notation parser |
 | `Score.cs`, `ScoreUi.cs` | score drawing; selection and editing with mouse and keyboard |
 | `Edit.cs`, `Sections.cs` | note edits in the ABC text; sections to change with the assistant |
+| `Bars.cs`, `AudioEdit.cs` | cut, copy and paste bars; “Cut and join” audio editor |
 | `Midi.cs`, `Perform.cs` | timeline, MIDI files, MIDI outputs; expressive playback |
 | `Audio.cs`, `Synth.cs`, `SoundFont.cs`, `Mixer.cs` | WASAPI audio, SoundFont synth, GeneralUser GS download, mixer |
 | `Canto.cs` | lyrics sung with a Windows voice |

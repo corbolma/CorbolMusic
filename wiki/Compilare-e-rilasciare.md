@@ -11,7 +11,7 @@ crea `CorbolMusic.exe` nella cartella del progetto. Se manca l'icona `corbolmusi
 ```
 build.bat cli
 ```
-crea `CorbolMusic-cli.exe`, la versione da console per le prove: `/check`, `/render` (spartito in PNG), `/midi`, `/wav`, `/play`, `/ask`, `/download`, `/rectest`, `/keytest`, `/edit`, `/section`, `/asksection`, `/pdf`, `/png`, `/musicxml`, `/import`, `/decode`, `/tracktest`, `/lessontest`, `/pianotest`. Per esempio:
+crea `CorbolMusic-cli.exe`, la versione da console per le prove: `/check`, `/render` (spartito in PNG), `/midi`, `/wav`, `/play`, `/ask`, `/download`, `/rectest`, `/keytest`, `/edit`, `/bars`, `/audiojoin`, `/section`, `/asksection`, `/pdf`, `/png`, `/musicxml`, `/import`, `/decode`, `/tracktest`, `/lessontest`, `/pianotest`. Per esempio:
 ```
 CorbolMusic-cli.exe /check esempi\valzer-malinconico.abc
 CorbolMusic-cli.exe /render esempi\fra-martino-cantato.abc spartito.png
@@ -24,6 +24,7 @@ CorbolMusic-cli.exe /render esempi\fra-martino-cantato.abc spartito.png
 | `Abc.cs` | lettura della notazione ABC |
 | `Score.cs`, `ScoreUi.cs` | disegno dello spartito; selezione e modifica col mouse e la tastiera |
 | `Edit.cs`, `Sections.cs` | modifiche alle note nel testo ABC; sezioni da cambiare con l'assistente |
+| `Bars.cs`, `AudioEdit.cs` | taglia, copia e incolla battute; montaggio audio «Taglia e unisci» |
 | `Midi.cs`, `Perform.cs` | timeline, file MIDI, uscite MIDI; esecuzione espressiva |
 | `Audio.cs`, `Synth.cs`, `SoundFont.cs`, `Mixer.cs` | audio WASAPI, sintetizzatore SoundFont, download di GeneralUser GS, mixer |
 | `Canto.cs` | le parole cantate con una voce di Windows |
