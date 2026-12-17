@@ -873,6 +873,7 @@ namespace CorbolMusic
         // Apre un file audio come base del brano attivo
         void OpenAudio(string file)
         {
+            LeaveAudio();
             string full = System.IO.Path.GetFullPath(file);
             string text = editor.Text.Replace("\r\n", "\n");
             // brano vuoto: prende il nome della registrazione
@@ -1122,7 +1123,7 @@ namespace CorbolMusic
             if (!cur.Untouched)
             {
                 var p = NewTabDoc();
-                Docs.Insert(Docs.IndexOf(cur) + 1, p);
+                Docs.Insert(Docs.IndexOf(docTabs.Active) + 1, p);
                 Activate(p);
             }
             LoadText(abc, null, false);

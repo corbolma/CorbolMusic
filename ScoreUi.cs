@@ -26,17 +26,18 @@ namespace CorbolMusic
             lSel.Font = new Font("Segoe UI Semibold", 9f);
             lnkSel.LinkBehavior = LinkBehavior.HoverUnderline;
             lnkSel.LinkColor = lnkSel.ActiveLinkColor = Color.DimGray;
-            lnkSel.LinkClicked += delegate { score.ClearSelection(); };
+            lnkSel.LinkClicked += delegate { if (audioTab != null) audioTab.Audio.Deselect(); else score.ClearSelection(); };
         }
 
         // La sezione selezionata, sopra la casella dell'assistente: la richiesta vale solo lì
         void ShowSelection()
         {
-            bool on = score.Picked != null && !recording;
-            lSel.Text = on ? "▣ " + Section.Describe(score.Tune, score.Picked, score.Selected, score.SelectedHead) : "";
+            var pane = audioTab == null ? null : audioTab.Audio;
+            bool on = pane != null ? pane.SelB > pane.SelA : score.Picked != null && !recording;
+            lSel.Text = !on ? "" : pane != null ? "▣ " + AudioPlan.T(pane.SelA) + " - " + AudioPlan.T(pane.SelB) : "▣ " + Section.Describe(score.Tune, score.Picked, score.Selected, score.SelectedHead);
             lnkSel.Text = L.T("Deseleziona", "Deselect");
-            tips.SetToolTip(lSel, lSel.Text + "\n" + L.T("La richiesta all'assistente cambia solo questa parte. Deseleziona (Esc) per lavorare su tutto il brano.",
-                                                        "Your request to the assistant changes only this part. Deselect (Esc) to work on the whole tune."));
+            tips.SetToolTip(lSel, lSel.Text + "\n" + (pane != null ? L.T("È il tratto che intendi quando scrivi «questo» all'assistente.", "The section you mean when you write “this” to the assistant.") : L.T("La richiesta all'assistente cambia solo questa parte. Deseleziona (Esc) per lavorare su tutto il brano.",
+                                                        "Your request to the assistant changes only this part. Deselect (Esc) to work on the whole tune.")));
             if (on != lSel.Visible)
             {
                 lSel.Visible = lnkSel.Visible = on;

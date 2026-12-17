@@ -57,8 +57,10 @@ namespace CorbolMusic
         public readonly AudioSource Src;
         public readonly int From, Len;
         public readonly float Gain;
-        public AudioPiece(AudioSource src, int from, int len, float gain) { Src = src; From = from; Len = len; Gain = gain; }
-        public AudioPiece Part(int at, int len) { return new AudioPiece(Src, From + at, len, Gain); }
+        public readonly bool Split;   // qui comincia una parte: un taglio o una divisione. I pezzi nati da dissolvenze e volume no
+        public AudioPiece(AudioSource src, int from, int len, float gain, bool split = false) { Src = src; From = from; Len = len; Gain = gain; Split = split; }
+        public AudioPiece Part(int at, int len) { return new AudioPiece(Src, From + at, len, Gain, Split && at == 0); }
+        public AudioPiece With(bool split) { return split == Split ? this : new AudioPiece(Src, From, Len, Gain, split); }
     }
 
     // Il montaggio: non cambia mai, ogni modifica ne crea uno nuovo. Posizioni in campioni.
@@ -73,7 +75,16 @@ namespace CorbolMusic
         readonly int[] half;               // ampiezza della dissolvenza all'inizio del pezzo i (e alla fine dell'ultimo)
         readonly bool[] cross;             // incrociata (i due pezzi continuano oltre il taglio), o fino al silenzio
 
+        public readonly long[] Parts;      // inizio di ogni parte; l'ultimo valore è la durata
+
         public long Length { get { return Start[Pieces.Length]; } }
+        public int PartCount { get { return Parts.Length - 1; } }
+        public int PartAt(long pos)
+        {
+            int i = Array.BinarySearch(Parts, pos);
+            if (i < 0) i = ~i - 1;
+            return Math.Max(0, Math.Min(PartCount - 1, i));
+        }
 
         public AudioDoc(IEnumerable<AudioPiece> pieces)
         {
@@ -82,13 +93,14 @@ namespace CorbolMusic
             {
                 if (p.Len <= 0) continue;
                 var q = list.Count > 0 ? list[list.Count - 1] : null;
-                if (q != null && q.Src == p.Src && q.Gain == p.Gain && q.From + q.Len == p.From) list[list.Count - 1] = new AudioPiece(q.Src, q.From, q.Len + p.Len, q.Gain);
-                else list.Add(p);
+                if (q != null && !p.Split && q.Src == p.Src && q.Gain == p.Gain && q.From + q.Len == p.From) list[list.Count - 1] = new AudioPiece(q.Src, q.From, q.Len + p.Len, q.Gain, q.Split);
+                else list.Add(q == null ? p.With(false) : p);
             }
             Pieces = list.ToArray();
             int n = Pieces.Length;
             Start = new long[n + 1];
             for (int i = 0; i < n; i++) Start[i + 1] = Start[i] + Pieces[i].Len;
+            Parts = Enumerable.Range(0, n).Where(i => i == 0 || Pieces[i].Split).Select(i => Start[i]).Concat(new[] { Start[n] }).ToArray();
             half = new int[n + 1];
             cross = new bool[n + 1];
             for (int i = 0; i <= n && n > 0; i++)
@@ -155,7 +167,10 @@ namespace CorbolMusic
 
         // ---------- modifiche ----------
 
-        public AudioDoc Slice(long a, long b)
+        public AudioDoc Slice(long a, long b) { return new AudioDoc(Cut(a, b)); }
+
+        // I pezzi del tratto, con i segni di divisione anche all'inizio
+        public List<AudioPiece> Cut(long a, long b)
         {
             var res = new List<AudioPiece>();
             for (int i = 0; i < Pieces.Length; i++)
@@ -163,18 +178,40 @@ namespace CorbolMusic
                 long s = Math.Max(a, Start[i]), e = Math.Min(b, Start[i + 1]);
                 if (e > s) res.Add(Pieces[i].Part((int)(s - Start[i]), (int)(e - s)));
             }
-            return new AudioDoc(res);
+            return res;
         }
 
-        // Al posto del tratto a-b (anche vuoto) mette "mid"
+        // Al posto del tratto a-b (anche vuoto) mette "mid"; ai bordi cominciano parti nuove
         public AudioDoc Replace(long a, long b, AudioDoc mid)
         {
-            return new AudioDoc(Slice(0, a).Pieces.Concat(mid.Pieces).Concat(Slice(b, Length).Pieces));
+            if (a == b && mid.Length == 0) return this;
+            var m = mid.Pieces.Select((p, i) => i == 0 ? p.With(true) : p);
+            var tail = Slice(b, Length).Pieces.Select((p, i) => i == 0 ? p.With(true) : p);
+            return new AudioDoc(Slice(0, a).Pieces.Concat(m).Concat(tail));
+        }
+
+        // Divide in "pos" senza togliere niente: il suono resta identico
+        public AudioDoc SplitAt(long pos)
+        {
+            if (pos <= 0 || pos >= Length || Array.BinarySearch(Parts, pos) >= 0) return this;
+            return new AudioDoc(Slice(0, pos).Pieces.Concat(Cut(pos, Length).Select((p, i) => i == 0 ? p.With(true) : p)));
+        }
+
+        // Toglie una divisione, se i due lati sono ancora attaccati nella registrazione
+        public AudioDoc Rejoin(long a, long b)
+        {
+            return new AudioDoc(Pieces.Select((p, i) => i > 0 && Start[i] > a && Start[i] < b && Pieces[i - 1].Src == p.Src && Pieces[i - 1].From + Pieces[i - 1].Len == p.From ? p.With(false) : p));
+        }
+
+        // Lo stesso tratto con un altro suono (volume, dissolvenze): le parti restano quelle
+        AudioDoc Put(long a, long b, IEnumerable<AudioPiece> mid)
+        {
+            return new AudioDoc(Cut(0, a).Concat(mid).Concat(Cut(b, Length)));
         }
 
         public AudioDoc WithGain(long a, long b, float gain)
         {
-            return Replace(a, b, new AudioDoc(Slice(a, b).Pieces.Select(p => new AudioPiece(p.Src, p.From, p.Len, p.Gain * gain))));
+            return Put(a, b, Cut(a, b).Select(p => new AudioPiece(p.Src, p.From, p.Len, p.Gain * gain, p.Split)));
         }
 
         // Dissolvenza in entrata o in uscita sul tratto: si calcola il suono, con un po' di margine per i raccordi ai lati
@@ -190,7 +227,9 @@ namespace CorbolMusic
                 float g = (float)(0.5 - 0.5 * Math.Cos(Math.PI * (fadeIn ? t : 1 - t)));
                 l[i] *= g; r[i] *= g;
             }
-            return Replace(a, b, new AudioDoc(new[] { new AudioPiece(new AudioSource(null, l, r), Join, n, 1) }));
+            var src = new AudioSource(null, l, r);
+            var cuts = new[] { a }.Concat(Parts.Where(p => p > a && p < b)).Concat(new[] { b }).ToArray();
+            return Put(a, b, Enumerable.Range(0, cuts.Length - 1).Select(i => new AudioPiece(src, Join + (int)(cuts[i] - a), (int)(cuts[i + 1] - cuts[i]), 1, Array.BinarySearch(Parts, cuts[i]) >= 0)));
         }
 
         public float Peak(long a, long b)
@@ -393,7 +432,7 @@ namespace CorbolMusic
         public double View0 { get; private set; }      // primo campione visibile
         public double PerPixel { get; private set; }   // campioni per pixel
         long anchor;
-        bool dragging;
+        bool dragging, whole = true;
         readonly float scale;
 
         static readonly Color Wave = Color.FromArgb(124, 58, 237), SelBack = Color.FromArgb(219, 234, 254), SelEdge = Color.FromArgb(37, 99, 235), Cut = Color.FromArgb(217, 119, 6), PlayHead = Color.FromArgb(220, 38, 38);
@@ -411,6 +450,29 @@ namespace CorbolMusic
         }
 
         int Ruler { get { return (int)(22 * scale); } }
+        int Strip { get { return Doc.PartCount > 1 ? (int)(24 * scale) : 0; } }   // i numeri delle parti, sotto i tempi
+        bool InStrip(int y) { return y >= Ruler && y < Ruler + Strip; }
+
+        // Seleziona la parte i; extend: insieme a quello che è già selezionato
+        public void SelectPart(int i, bool extend)
+        {
+            if (Doc.Length == 0) return;
+            i = Math.Max(0, Math.Min(Doc.PartCount - 1, i));
+            long a = Doc.Parts[i], b = Doc.Parts[i + 1];
+            if (extend && HasSelection) { a = Math.Min(a, SelA); b = Math.Max(b, SelB); }
+            anchor = a;
+            Select(a, b);
+        }
+
+        // Parte seguente o precedente rispetto a quella selezionata (o a quella del cursore)
+        public void NextPart(int dir)
+        {
+            if (Doc.Length == 0) return;
+            int i = Doc.PartAt(SelA);
+            if (HasSelection) i += dir;
+            SelectPart(i, false);
+            Show(SelA);
+        }
         public bool HasSelection { get { return SelB > SelA; } }
         public double VisibleSamples { get { return Math.Max(1, Width) * PerPixel; } }
         double FullPerPixel { get { return Math.Max(1.0, (double)Doc.Length / Math.Max(1, Width - 2)); } }
@@ -455,6 +517,7 @@ namespace CorbolMusic
         {
             PerPixel = Math.Max(1, Math.Min(FullPerPixel, perPixel));
             View0 = Math.Max(0, Math.Min(Doc.Length - VisibleSamples, first));
+            whole = PerPixel >= FullPerPixel * 0.999;
             Invalidate();
             var h = ViewChanged;
             if (h != null) h();
@@ -495,7 +558,7 @@ namespace CorbolMusic
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
-            SetView(View0, PerPixel);
+            SetView(View0, whole ? FullPerPixel : PerPixel);   // se si vedeva tutto, si continua a vedere tutto
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -508,7 +571,7 @@ namespace CorbolMusic
                     Font, ClientRectangle, Color.DimGray, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
                 return;
             }
-            int top = Ruler, h = Height - top, mid = top + h / 2;
+            int top = Ruler + Strip, h = Height - top, mid = top + h / 2;
             int end = X(Doc.Length);
             if (HasSelection) using (var b = new SolidBrush(SelBack)) g.FillRectangle(b, X(SelA), top, Math.Max(1, X(SelB) - X(SelA)), h);
             using (var line = new Pen(Color.FromArgb(225, 225, 232))) g.DrawLine(line, 0, mid, end, mid);
@@ -522,8 +585,9 @@ namespace CorbolMusic
                 }
             // punti di taglio
             using (var pen = new Pen(Cut) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dash })
-                for (int i = 1; i < Doc.Pieces.Length; i++)
-                    if (Doc.Start[i] >= View0 && Doc.Start[i] <= View0 + VisibleSamples) { int x = X(Doc.Start[i]); g.DrawLine(pen, x, top, x, Height); }
+                for (int i = 1; i < Doc.PartCount; i++)
+                    if (Doc.Parts[i] >= View0 && Doc.Parts[i] <= View0 + VisibleSamples) { int x = X(Doc.Parts[i]); g.DrawLine(pen, x, top, x, Height); }
+            DrawParts(g);
             DrawRuler(g, end);
             using (var pen = new Pen(SelEdge, Math.Max(1, scale)))
             {
@@ -531,6 +595,32 @@ namespace CorbolMusic
                 if (HasSelection) g.DrawLine(pen, X(SelB), 0, X(SelB), Height);
             }
             if (PlayPos >= 0) using (var pen = new Pen(PlayHead, 2)) g.DrawLine(pen, X(PlayPos), 0, X(PlayPos), Height);
+        }
+
+        void DrawParts(Graphics g)
+        {
+            if (Strip == 0) return;
+            using (var back = new SolidBrush(Color.FromArgb(254, 243, 226)))
+            using (var on = new SolidBrush(SelEdge))
+            using (var pen = new Pen(Cut))
+            using (var bg = new SolidBrush(Color.White))
+            {
+                g.FillRectangle(bg, 0, Ruler, Width, Strip);
+                for (int i = 0; i < Doc.PartCount; i++)
+                {
+                    int x0 = X(Doc.Parts[i]), x1 = X(Doc.Parts[i + 1]);
+                    if (x1 < 0 || x0 > Width) continue;
+                    var r = new Rectangle(x0 + 1, Ruler + 2, Math.Max(1, x1 - x0 - 2), Strip - 5);
+                    bool sel = HasSelection && SelA <= Doc.Parts[i] && SelB >= Doc.Parts[i + 1];
+                    g.FillRectangle(sel ? on : back, r);
+                    if (r.Width > 3) g.DrawRectangle(pen, r);
+                    // numero, e durata se ci sta; anche quando l'inizio della parte è fuori vista
+                    r = Rectangle.Intersect(r, new Rectangle(0, Ruler, Width, Strip));
+                    string n = (i + 1).ToString(), full = n + "  ·  " + Time((double)(Doc.Parts[i + 1] - Doc.Parts[i]) / AudioDoc.Rate, 1);
+                    string s = TextRenderer.MeasureText(full, Font).Width <= r.Width ? full : TextRenderer.MeasureText(n, Font).Width <= r.Width + 4 ? n : null;
+                    if (s != null) TextRenderer.DrawText(g, s, Font, r, sel ? Color.White : Color.FromArgb(120, 53, 15), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+                }
+            }
         }
 
         static readonly double[] Steps = { 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800 };
@@ -572,14 +662,14 @@ namespace CorbolMusic
             Focus();
             if (Doc.Length == 0 || Message != null) return;
             long p = At(e.X);
-            if (e.Button == MouseButtons.Right) { if (!HasSelection || p < SelA || p > SelB) Select(p, p); return; }
-            if (e.Button != MouseButtons.Left) return;
-            if (e.Clicks > 1)   // doppio clic: tutto il pezzo tra due tagli
+            if (InStrip(e.Y) && (e.Button == MouseButtons.Left || (e.Button == MouseButtons.Right && (!HasSelection || p < SelA || p > SelB))))
             {
-                int i = Doc.PieceAt(p);
-                Select(Doc.Start[i], Doc.Start[i + 1]);
+                SelectPart(Doc.PartAt(p), e.Button == MouseButtons.Left && (ModifierKeys & Keys.Shift) != 0);
                 return;
             }
+            if (e.Button == MouseButtons.Right) { if (!HasSelection || p < SelA || p > SelB) Select(p, p); return; }
+            if (e.Button != MouseButtons.Left) return;
+            if (e.Clicks > 1) { SelectPart(Doc.PartAt(p), false); return; }   // doppio clic: tutta la parte tra due tagli
             if ((ModifierKeys & Keys.Shift) != 0) anchor = Math.Abs(p - SelA) < Math.Abs(p - SelB) ? SelB : SelA;
             else anchor = p;
             dragging = true;
@@ -589,7 +679,7 @@ namespace CorbolMusic
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            if (!dragging) return;
+            if (!dragging) { Cursor = InStrip(e.Y) ? Cursors.Hand : Cursors.IBeam; return; }
             if (e.X < 0) SetView(View0 + e.X * PerPixel, PerPixel);
             else if (e.X > Width) SetView(View0 + (e.X - Width) * PerPixel, PerPixel);
             Select(anchor, At(e.X));
@@ -606,12 +696,15 @@ namespace CorbolMusic
         }
     }
 
-    class AudioEditForm : Form
+    // Contenuto di una scheda "Taglia e unisci audio": barra dei comandi, forma d'onda, riga di stato
+    class AudioEditPane : UserControl
     {
         class State { public AudioDoc Doc; public long A, B; }
 
         public event Action Playing;              // l'ascolto comincia: il resto dell'app tace
         public event Action<string> UseAsTrack;   // usa il file salvato come base del brano
+        public event Action Changed;              // nome, modifiche o lavoro in corso: la scheda va ridisegnata
+        public Func<string> TuneName;             // il brano che riceverebbe la base
 
         readonly float scale;
         readonly ToolStrip tool = new ToolStrip();
@@ -621,31 +714,45 @@ namespace CorbolMusic
         readonly AudioEditView view;
         readonly AudioDocPlayer player = new AudioDocPlayer();
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 30 };
-        readonly ToolStripButton bPlay, bCut, bCopy, bPaste, bDelete, bKeep, bUndo, bRedo, bIn, bOut, bFit, bBack, bNext;
+        readonly ToolStripButton bPlay, bCut, bCopy, bPaste, bDelete, bKeep, bUndo, bRedo, bIn, bOut, bFit, bBack, bNext, bSplit;
         readonly ToolStripDropDownButton bAdd, bSound, bSave, bStep;
-        readonly ToolStripMenuItem miTrack;
+        readonly ToolStripMenuItem miTrack, miParts;
         readonly List<State> states = new List<State> { new State { Doc = AudioDoc.Empty } };
         readonly HashSet<string> sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // registrazioni aperte: non si sovrascrivono
         int at;                     // versione attuale
-        AudioDoc saved = AudioDoc.Empty, clip;
+        AudioDoc saved = AudioDoc.Empty, savedParts;   // savedParts: salvato tutto, ma una parte per file
+        static AudioDoc clip;       // in comune tra le schede: si copia da una e si incolla nell'altra
         string savedPath, suggested;
         bool loading, saving, setting;
 
         int S(int v) { return (int)Math.Round(v * scale); }
         AudioDoc Doc { get { return states[at].Doc; } }
-        bool Modified { get { return Doc != saved && Doc.Length > 0; } }
+        public bool Modified { get { return Doc != saved && Doc != savedParts && Doc.Length > 0; } }
+        public bool Empty { get { return Doc.Length == 0 && states.Count == 1 && !loading; } }
+        public bool Working { get { return loading || saving; } }
+        public bool Saving { get { return saving; } }
+        public string SavedPath { get { return savedPath; } }
+        public bool Discard;        // alla chiusura dell'app si è scelto di non salvarlo
+        // Questa registrazione è già qui, ancora intera?
+        public bool Holds(string file) { return savedPath == null && !Modified && Doc.Length > 0 && sources.Contains(file); }
 
-        public AudioEditForm(float scale)
+        static string AppTitle { get { return L.T("Taglia e unisci audio", "Cut and join audio"); } }
+        public string Title
+        {
+            get
+            {
+                return savedPath != null ? Path.GetFileNameWithoutExtension(savedPath)
+                    : suggested != null ? Path.GetFileNameWithoutExtension(suggested) + L.T(" - montaggio", " - edited")
+                    : L.T("Taglia audio", "Cut audio");
+            }
+        }
+
+        public AudioEditPane(float scale)
         {
             this.scale = scale;
             Font = new Font("Segoe UI", 9f);
             AutoScaleMode = AutoScaleMode.None;
-            ClientSize = new Size(S(1120), S(360));
-            MinimumSize = new Size(S(560), S(260));
-            StartPosition = FormStartPosition.CenterParent;
-            ShowInTaskbar = true;
-            KeyPreview = true;
-            AllowDrop = true;
+            Dock = DockStyle.Fill;
 
             view = new AudioEditView(scale) { Dock = DockStyle.Fill };
             tool.GripStyle = ToolStripGripStyle.Hidden;
@@ -671,11 +778,14 @@ namespace CorbolMusic
             }
             SetStep(Settings.Get("audioStep", DefaultStep));
             tool.Items.Add(new ToolStripSeparator());
-            bCut = Btn('\uE8C6', L.T("Taglia", "Cut"), "Ctrl+X", () => CopySelection(true));
-            bCopy = Btn('\uE8C8', L.T("Copia", "Copy"), "Ctrl+C", () => CopySelection(false));
-            bPaste = Btn('\uE77F', L.T("Incolla", "Paste"), L.T("Nel punto del cursore, o al posto della selezione (Ctrl+V)", "At the cursor, or in place of the selection (Ctrl+V)"), PasteClip);
-            bDelete = Btn('\uE74D', L.T("Elimina", "Delete"), L.T("Toglie la selezione e unisce quello che resta (Canc)", "Removes the selection and joins what is left (Del)"), DeleteSelection);
-            bKeep = Btn('\uE7A8', L.T("Tieni solo questo", "Keep only this"), L.T("Toglie tutto tranne la selezione (Ctrl+T)", "Removes everything but the selection (Ctrl+T)"), KeepSelection);
+            bSplit = Btn('\uE8C6', L.T("Dividi", "Split"), L.T("Divide la traccia dove c'è la linea, senza togliere niente (S). Con un tratto selezionato, divide ai suoi bordi. Anche durante l'ascolto.\nPoi clic sul numero di una parte per selezionarla.",
+                "Splits the track at the line, removing nothing (S). With a section selected, splits at its edges. Also while listening.\nThen click the number of a part to select it."), SplitHere);
+            bSplit.Image = SplitImage(S(18));
+            bCut = Btn('\uE8C6', L.T("Taglia", "Cut"), L.T("Taglia (Ctrl+X)", "Cut (Ctrl+X)"), () => CopySelection(true));
+            bCopy = Btn('\uE8C8', L.T("Copia", "Copy"), L.T("Copia (Ctrl+C)", "Copy (Ctrl+C)"), () => CopySelection(false));
+            bPaste = Btn('\uE77F', L.T("Incolla", "Paste"), L.T("Incolla nel punto del cursore, o al posto della selezione (Ctrl+V)", "Paste at the cursor, or in place of the selection (Ctrl+V)"), PasteClip);
+            bDelete = Btn('\uE74D', L.T("Elimina", "Delete"), L.T("Elimina: toglie la selezione e unisce quello che resta (Canc)", "Delete: removes the selection and joins what is left (Del)"), DeleteSelection);
+            bKeep = Btn('\uE7A8', L.T("Tieni solo questo", "Keep only this"), L.T("Tieni solo questo: toglie tutto tranne la selezione (Ctrl+T)", "Keep only this: removes everything but the selection (Ctrl+T)"), KeepSelection);
             tool.Items.Add(new ToolStripSeparator());
             bSound = Drop('\uE767', L.T("Dissolvenze e volume", "Fades and volume"));
             bSound.DropDownItems.Add(Item(L.T("Dissolvenza in entrata", "Fade in"), null, () => Fade(true)));
@@ -694,9 +804,21 @@ namespace CorbolMusic
             bSave = Drop(Glyphs.Save, L.T("Salva", "Save"));
             bSave.DropDownItems.Add(Item(L.T("Salva", "Save"), "Ctrl+S", () => Save(false, null)));
             bSave.DropDownItems.Add(Item(L.T("Salva con nome... (MP3 o WAV)", "Save as... (MP3 or WAV)"), L.T("Ctrl+Maiusc+S", "Ctrl+Shift+S"), () => Save(true, null)));
+            miParts = Item(L.T("Salva ogni parte in un file...", "Save each part to a file..."), null, SaveParts);
+            bSave.DropDownItems.Add(miParts);
             bSave.DropDownItems.Add(new ToolStripSeparator());
             miTrack = Item(L.T("Salva e usa come base del brano", "Save and use as the tune's backing track"), null, () => Save(false, () => { if (UseAsTrack != null) UseAsTrack(savedPath); }));
             bSave.DropDownItems.Add(miTrack);
+
+            bSave.DropDownOpening += delegate
+            {
+                miParts.Enabled = Doc.PartCount > 1;
+                miParts.Text = Doc.PartCount > 1 ? L.F("Salva ogni parte in un file ({0} file)...", "Save each part to a file ({0} files)...", Doc.PartCount)
+                    : L.T("Salva ogni parte in un file (prima dividi con S)", "Save each part to a file (split with S first)");
+                string n = TuneName == null ? "" : TuneName();
+                miTrack.Text = n.Length == 0 ? L.T("Salva e usa come base del brano", "Save and use as the tune's backing track")
+                    : L.F("Salva e usa come base di «{0}»", "Save and use as the backing track of “{0}”", n.Replace("&", "&&"));
+            };
 
             var cm = new ContextMenuStrip();
             cm.Opening += (s, e) =>
@@ -706,6 +828,10 @@ namespace CorbolMusic
                 if (e.Cancel) return;
                 bool sel = view.HasSelection;
                 cm.Items.Add(Item(bPlay.Text, L.T("Spazio", "Space"), TogglePlay));
+                cm.Items.Add(new ToolStripSeparator());
+                cm.Items.Add(Item(sel ? L.T("Dividi ai bordi della selezione", "Split at the edges of the selection") : L.T("Dividi qui", "Split here"), "S", SplitHere));
+                cm.Items.Add(Item(L.T("Seleziona questa parte", "Select this part"), L.T("doppio clic", "double-click"), () => view.SelectPart(Doc.PartAt(view.SelA), false), Doc.PartCount > 1));
+                if (sel && Doc.Rejoin(view.SelA, view.SelB).PartCount < Doc.PartCount) cm.Items.Add(Item(L.T("Togli le divisioni qui dentro", "Remove the splits in here"), null, RejoinHere));
                 cm.Items.Add(new ToolStripSeparator());
                 cm.Items.Add(Item(bCut.Text, "Ctrl+X", () => CopySelection(true), sel));
                 cm.Items.Add(Item(bCopy.Text, "Ctrl+C", () => CopySelection(false), sel));
@@ -720,6 +846,8 @@ namespace CorbolMusic
             };
             view.ContextMenuStrip = cm;
 
+            tool.SizeChanged += delegate { FitTool(); };
+            bStep.TextChanged += delegate { FitTool(); };
             status.Items.AddRange(new ToolStripItem[] { sInfo, sSel });
             Controls.Add(view);
             Controls.Add(bar);
@@ -736,12 +864,60 @@ namespace CorbolMusic
                 view.SetPlayPos(-1);
                 UpdateUi();
             };
-            DragEnter += (s, e) => { if (!loading && !saving && e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effect = DragDropEffects.Copy; };
-            DragDrop += (s, e) => { var f = e.Data.GetData(DataFormats.FileDrop) as string[]; if (f != null) AddFiles(f, false); };
-            FormClosing += OnClosingAsk;
-            FormClosed += delegate { timer.Stop(); player.Close(); };
-            sInfo.Text = L.T("Trascina per selezionare · rotella per ingrandire · doppio clic per tutto il pezzo tra due tagli", "Drag to select · wheel to zoom · double-click for the whole piece between two cuts");
+            sInfo.Text = L.T("Trascina per selezionare · rotella per ingrandire · S per dividere dove c'è la linea", "Drag to select · wheel to zoom · S to split at the line");
             UpdateUi();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) { timer.Dispose(); player.Close(); }
+            base.Dispose(disposing);
+        }
+
+        // ---------- per l'assistente (AudioAi.cs) ----------
+
+        public AudioDoc Current { get { return Doc; } }
+        public long SelA { get { return view.SelA; } }
+        public long SelB { get { return view.SelB; } }
+        public void Deselect() { view.Select(view.SelA, view.SelA); }
+
+        // Valgono solo se il montaggio è ancora quello descritto all'assistente
+        public bool ApplyFor(AudioDoc seen, AudioDoc d, bool sameTimes)
+        {
+            if (Working || Doc != seen) return false;
+            Change(d, sameTimes ? SelA : 0, sameTimes ? SelB : 0, L.T("Modifica dell'assistente", "Edit by the assistant"));
+            view.SetView(0, double.MaxValue);
+            return true;
+        }
+
+        public bool SelectFor(AudioDoc seen, long a, long b)
+        {
+            if (Working || Doc != seen) return false;
+            view.Select(a, b);
+            view.Show(a);
+            return true;
+        }
+
+        // La scheda diventa quella attiva, o smette di esserlo
+        public void Enter_() { UpdateUi(); view.Focus(); }
+        public void Leave_() { if (player.Playing) StopPlay(); }
+
+        // Se i pulsanti non ci stanno, restano solo le icone: prima le modifiche, poi i menu. Così Annulla e Salva si vedono sempre.
+        bool fitting;
+        void FitTool()
+        {
+            if (fitting || tool.Width <= 0) return;
+            fitting = true;
+            var groups = new[] { new ToolStripItem[] { bCut, bCopy, bPaste, bDelete, bKeep }, new ToolStripItem[] { bAdd, bSound, bSplit }, new ToolStripItem[] { bPlay } };
+            tool.SuspendLayout();
+            foreach (var g in groups) foreach (var b in g) b.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText;
+            foreach (var g in groups)
+            {
+                if (tool.Items.Cast<ToolStripItem>().Sum(b => b.GetPreferredSize(Size.Empty).Width + b.Margin.Horizontal) + tool.Padding.Horizontal + S(4) <= tool.Width) break;
+                foreach (var b in g) b.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            }
+            tool.ResumeLayout();
+            fitting = false;
         }
 
         ToolStripButton Btn(char glyph, string text, string tip, Action click)
@@ -754,7 +930,7 @@ namespace CorbolMusic
 
         ToolStripDropDownButton Drop(char glyph, string text)
         {
-            var b = new ToolStripDropDownButton(text, Glyphs.Make(glyph, S(18), Color.FromArgb(40, 40, 40)));
+            var b = new ToolStripDropDownButton(text, Glyphs.Make(glyph, S(18), Color.FromArgb(40, 40, 40))) { ToolTipText = text };
             tool.Items.Add(b);
             return b;
         }
@@ -839,22 +1015,24 @@ namespace CorbolMusic
             bPlay.Image = playing ? stopImage ?? (stopImage = Glyphs.Make(Glyphs.Stop, S(18), Color.FromArgb(40, 40, 40))) : playImage ?? (playImage = bPlay.Image);
             bCut.Enabled = bCopy.Enabled = bDelete.Enabled = bKeep.Enabled = sel;
             bPaste.Enabled = idle && clip != null;
-            bSound.Enabled = bSave.Enabled = bIn.Enabled = bOut.Enabled = bFit.Enabled = bBack.Enabled = bNext.Enabled = bStep.Enabled = any;
+            bSound.Enabled = bSave.Enabled = bIn.Enabled = bOut.Enabled = bFit.Enabled = bBack.Enabled = bNext.Enabled = bStep.Enabled = bSplit.Enabled = any;
             bUndo.Enabled = idle && at > 0;
             bRedo.Enabled = idle && at < states.Count - 1;
             string total = T(Doc.Length);
             sSel.Text = Doc.Length == 0 ? "" : view.HasSelection ? L.F("Selezione {0} - {1} ({2}) · totale {3}", "Selection {0} - {1} ({2}) · total {3}", T(view.SelA), T(view.SelB), T(view.SelB - view.SelA), total)
                 : L.F("Cursore {0}{2} · totale {1}", "Cursor {0}{2} · total {1}", T(view.SelA), total, FrameSize == 0 ? "" : L.F(" (fotogramma {0})", " (frame {0})", view.SelA / FrameSize));
-            Text = (Modified ? "* " : "") + (savedPath != null ? Path.GetFileName(savedPath) + " - " : "") + L.T("Taglia e unisci audio", "Cut and join audio");
+            var ch = Changed;
+            if (ch != null) ch();
         }
         Image playImage, stopImage;
 
         static string T(long samples) { return AudioEditView.Time((double)samples / AudioDoc.Rate, 3); }
 
         // Una modifica: versione nuova, con la selezione com'era e come diventa
-        void Change(AudioDoc d, long a, long b, string info)
+        void Change(AudioDoc d, long a, long b, string info, bool keepPlaying = false)
         {
-            StopPlay();
+            if (!keepPlaying) StopPlay();
+            Discard = false;
             states[at].A = view.SelA; states[at].B = view.SelB;
             states.RemoveRange(at + 1, states.Count - at - 1);
             bool first = Doc.Length == 0;
@@ -862,7 +1040,7 @@ namespace CorbolMusic
             at++;
             view.SelA = a; view.SelB = b;
             view.SetDoc(d, first);
-            view.Show(a);
+            if (!keepPlaying) view.Show(a);
             sInfo.Text = info;
             UpdateUi();
         }
@@ -903,6 +1081,44 @@ namespace CorbolMusic
             if (loading || saving || clip == null) return;
             long a = view.SelA;
             Change(Doc.Replace(a, view.SelB, clip), a, a + clip.Length, L.F("Incollato: {0}", "Pasted: {0}", T(clip.Length)));
+        }
+
+        // Nel punto che si sta ascoltando (e l'ascolto continua: il suono è lo stesso), ai bordi della selezione, o al cursore
+        void SplitHere()
+        {
+            if (loading || saving || Doc.Length == 0) return;
+            bool playing = player.Playing;
+            long a = view.SelA, b = view.SelB, p = playing ? player.Position : a;
+            var d = playing || a == b ? Doc.SplitAt(p) : Doc.SplitAt(a).SplitAt(b);
+            if (d == Doc)
+            {
+                sInfo.Text = p <= 0 || p >= Doc.Length ? L.T("Metti la linea dove vuoi dividere: clic sulla forma d'onda.", "Put the line where you want to split: click the waveform.") : L.T("Qui è già diviso.", "It is already split here.");
+                return;
+            }
+            Change(d, a, b, L.F("Diviso a {0}: ora le parti sono {1}. Clic sul numero di una parte per selezionarla.", "Split at {0}: there are now {1} parts. Click the number of a part to select it.", T(p), d.PartCount), playing);
+        }
+
+        void RejoinHere()
+        {
+            if (!NeedSelection()) return;
+            var d = Doc.Rejoin(view.SelA, view.SelB);
+            if (d.PartCount < Doc.PartCount) Change(d, view.SelA, view.SelB, L.T("Divisioni tolte", "Splits removed"));
+        }
+
+        // Due pezzi con una linea in mezzo: le forbici sono già di "Taglia"
+        static Bitmap SplitImage(int px)
+        {
+            var b = new Bitmap(px, px);
+            using (var g = Graphics.FromImage(b))
+            using (var pen = new Pen(Color.FromArgb(40, 40, 40), Math.Max(1, px / 18f)))
+            using (var line = new Pen(Color.FromArgb(217, 119, 6), Math.Max(2, px / 9f)))
+            {
+                float u = px / 18f;
+                g.DrawRectangle(pen, 1 * u, 5 * u, 5 * u, 8 * u);
+                g.DrawRectangle(pen, 12 * u, 5 * u, 5 * u, 8 * u);
+                g.DrawLine(line, 9 * u, 1 * u, 9 * u, 17 * u);
+            }
+            return b;
         }
 
         void DeleteSelection()
@@ -1011,7 +1227,7 @@ namespace CorbolMusic
             {
                 foreach (var s in list) sources.Add(s.Path);
                 if (suggested == null) suggested = list[0].Path;
-                var add = new AudioDoc(list.Select(s => new AudioPiece(s, 0, s.L.Length, 1)));
+                var add = new AudioDoc(list.Select(s => new AudioPiece(s, 0, s.L.Length, 1, true)));
                 bool first = Doc.Length == 0;
                 long a = atCursor ? view.SelA : Doc.Length;
                 Change(Doc.Replace(a, a, add), first ? 0 : a, first ? 0 : a + add.Length, L.F("Aggiunto: {0}", "Added: {0}", string.Join(", ", list.Select(s => Path.GetFileName(s.Path)))));
@@ -1020,7 +1236,7 @@ namespace CorbolMusic
             }
             view.Invalidate();
             UpdateUi();
-            if (errors.Count > 0) MessageBox.Show(this, string.Join("\n", errors), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (errors.Count > 0) MessageBox.Show(this, string.Join("\n", errors), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         // then: cosa fare quando il file è scritto
@@ -1028,7 +1244,7 @@ namespace CorbolMusic
         {
             if (loading || saving || Doc.Length == 0) return;
             string file = savedPath;
-            if (file != null && !ask && !Modified) { if (then != null) then(); else sInfo.Text = L.T("Già salvato.", "Already saved."); return; }
+            if (file != null && !ask && Doc == saved) { if (then != null) then(); else sInfo.Text = L.T("Già salvato.", "Already saved."); return; }
             if (file == null || ask || sources.Contains(file))
             {
                 using (var d = new SaveFileDialog { Filter = L.T("Audio MP3", "MP3 audio") + " (*.mp3)|*.mp3|" + L.T("Audio WAV", "WAV audio") + " (*.wav)|*.wav", AddExtension = true, DefaultExt = "mp3" })
@@ -1047,11 +1263,81 @@ namespace CorbolMusic
                 }
                 if (sources.Contains(file))
                 {
-                    MessageBox.Show(this, L.T("Questo file è una delle registrazioni del montaggio: scegli un altro nome, così l'originale resta intatto.", "This file is one of the recordings being edited: choose another name, so the original stays intact."), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(this, L.T("Questo file è una delle registrazioni del montaggio: scegli un altro nome, così l'originale resta intatto.", "This file is one of the recordings being edited: choose another name, so the original stays intact."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
             }
             SaveTo(file, then);
+        }
+
+        // "canzone.mp3" -> canzone-1.mp3, canzone-2.mp3... (da 10 in su canzone-01.mp3, così restano in ordine)
+        public static string[] PartFiles(string file, int count)
+        {
+            string head = Path.Combine(Path.GetDirectoryName(file), Path.GetFileNameWithoutExtension(file)), ext = Path.GetExtension(file), pad = new string('0', count.ToString().Length);
+            return Enumerable.Range(1, count).Select(i => head + "-" + i.ToString(pad) + ext).ToArray();
+        }
+
+        void SaveParts()
+        {
+            if (loading || saving || Doc.PartCount < 2) return;
+            string file;
+            using (var d = new SaveFileDialog { Title = L.F("Salva {0} parti: scegli cartella e nome, i numeri li aggiunge CorbolMusic", "Save {0} parts: choose folder and name, CorbolMusic adds the numbers", Doc.PartCount),
+                Filter = L.T("Audio MP3", "MP3 audio") + " (*.mp3)|*.mp3|" + L.T("Audio WAV", "WAV audio") + " (*.wav)|*.wav", AddExtension = true, DefaultExt = "mp3", OverwritePrompt = false })
+            {
+                string from = savedPath ?? suggested;
+                if (from != null) { d.InitialDirectory = Path.GetDirectoryName(from); d.FileName = Path.GetFileNameWithoutExtension(from); }
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                file = Path.GetFullPath(d.FileName);
+                string ext = Path.GetExtension(file).ToLowerInvariant();
+                if (ext != ".mp3" && ext != ".wav") file += d.FilterIndex == 2 ? ".wav" : ".mp3";
+            }
+            SavePartsTo(file);
+        }
+
+        public void SavePartsTo(string file)
+        {
+            var doc = Doc;
+            var files = PartFiles(file, doc.PartCount);
+            string src = files.FirstOrDefault(f => sources.Contains(f));
+            if (src != null)
+            {
+                MessageBox.Show(this, L.F("«{0}» è una delle registrazioni del montaggio: scegli un altro nome, così l'originale resta intatto.", "“{0}” is one of the recordings being edited: choose another name, so the original stays intact.", Path.GetFileName(src)), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            var old = files.Where(File.Exists).Select(f => Path.GetFileName(f)).ToList();
+            if (old.Count > 0 && MessageBox.Show(this, L.T("Questi file ci sono già. Sostituirli?", "These files already exist. Replace them?") + "\n\n" + string.Join("\n", old.Take(12)) + (old.Count > 12 ? "\n..." : ""),
+                AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            StopPlay();
+            saving = true;
+            sInfo.Text = L.T("Salvo le parti...", "Saving the parts...");
+            UpdateUi();
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string err = null;
+                int done = 0;
+                try
+                {
+                    for (; done < files.Length; done++)
+                    {
+                        int n = done + 1;
+                        try { BeginInvoke((Action)delegate { if (saving) sInfo.Text = L.F("Salvo la parte {0} di {1}...", "Saving part {0} of {1}...", n, files.Length); }); } catch (InvalidOperationException) { }
+                        doc.Slice(doc.Parts[done], doc.Parts[done + 1]).Save(files[done], null);
+                    }
+                }
+                catch (Exception ex) { err = Path.GetFileName(files[done]) + ": " + ex.Message; }
+                try
+                {
+                    BeginInvoke((Action)delegate
+                    {
+                        saving = false;
+                        if (err == null) savedParts = doc;
+                        sInfo.Text = err == null ? L.F("Salvate {0} parti: da {1} a {2}, in {3}", "Saved {0} parts: {1} to {2}, in {3}", files.Length, Path.GetFileName(files[0]), Path.GetFileName(files[files.Length - 1]), Path.GetDirectoryName(files[0])) : "";
+                        UpdateUi();
+                        if (err != null) MessageBox.Show(this, L.F("Salvate {0} parti su {1}.", "Saved {0} of {1} parts.", done, files.Length) + "\n" + err, AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    });
+                }
+                catch (InvalidOperationException) { }
+            });
         }
 
         public void SaveTo(string file, Action then)
@@ -1080,7 +1366,7 @@ namespace CorbolMusic
                         if (err == null) { saved = doc; savedPath = file; }
                         sInfo.Text = err == null ? L.F("Salvato: {0}", "Saved: {0}", file) : "";
                         UpdateUi();
-                        if (err != null) MessageBox.Show(this, err, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        if (err != null) MessageBox.Show(this, err, AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
                         else if (then != null) then();
                     });
                 }
@@ -1088,18 +1374,19 @@ namespace CorbolMusic
             });
         }
 
-        void OnClosingAsk(object sender, FormClosingEventArgs e)
+        // Si può chiudere la scheda? Se c'è da salvare il file si scrive dopo: restituisce false, e alla fine chiama then
+        public bool CanClose(Action then)
         {
-            if (saving) { e.Cancel = true; return; }   // il file si sta scrivendo
-            if (!Modified) return;
-            Activate();
-            var r = MessageBox.Show(this, L.T("Salvare il montaggio audio?", "Save the edited audio?"), L.T("Taglia e unisci audio", "Cut and join audio"), MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
-            if (r == DialogResult.No) { saved = Doc; return; }
-            e.Cancel = true;
-            if (r == DialogResult.Yes) Save(false, Close);
+            if (saving) return false;   // il file si sta scrivendo
+            if (!Modified || Discard) return true;
+            var r = MessageBox.Show(this, L.F("Salvare il montaggio audio «{0}»?", "Save the edited audio “{0}”?", Title), AppTitle, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+            if (r == DialogResult.No) { Discard = true; return true; }
+            if (r == DialogResult.Yes) Save(false, then);
+            return false;
         }
 
-        protected override bool ProcessCmdKey(ref Message msg, Keys k)
+        // Tasti, dalla finestra principale quando questa scheda è attiva
+        public bool Command(Keys k)
         {
             switch (k)
             {
@@ -1110,6 +1397,9 @@ namespace CorbolMusic
                 case Keys.Control | Keys.V: PasteClip(); return true;
                 case Keys.Delete: case Keys.Back: DeleteSelection(); return true;
                 case Keys.Control | Keys.T: KeepSelection(); return true;
+                case Keys.S: SplitHere(); return true;
+                case Keys.PageDown: view.NextPart(1); return true;
+                case Keys.PageUp: view.NextPart(-1); return true;
                 case Keys.Control | Keys.A: view.Select(0, Doc.Length); return true;
                 case Keys.Control | Keys.Z: Go(at - 1); return true;
                 case Keys.Control | Keys.Y: Go(at + 1); return true;
@@ -1121,37 +1411,127 @@ namespace CorbolMusic
                 case Keys.Left: case Keys.Control | Keys.Left: case Keys.Shift | Keys.Left: case Keys.Control | Keys.Shift | Keys.Left: StepBy(-1, k); return true;
                 case Keys.Right: case Keys.Control | Keys.Right: case Keys.Shift | Keys.Right: case Keys.Control | Keys.Shift | Keys.Right: StepBy(1, k); return true;
             }
-            return base.ProcessCmdKey(ref msg, k);
+            return false;
         }
     }
 
+    // Le schede audio stanno nella barra insieme ai brani (TuneDoc.Audio). Quando una è attiva copre lo spartito, ma cur
+    // resta l'ultimo brano: il mixer e la base continuano a riferirsi a quello. Il pannello dell'assistente è quello della
+    // scheda che si vede (shown), con la sua conversazione.
     partial class MainForm
     {
-        AudioEditForm audioEdit;
+        TuneDoc audioTab;           // la scheda audio attiva, o null
+        bool mixerHidden;
+        readonly Dictionary<ToolStripItem, bool> toolState = new Dictionary<ToolStripItem, bool>();   // com'erano i pulsanti del brano
 
-        // Finestra "Taglia e unisci audio"; files = registrazioni da aggiungere, o null
+        // Scheda "Taglia e unisci audio"; files = registrazioni da aprire, o niente
         void ShowAudioEdit(params string[] files)
         {
-            if (audioEdit == null || audioEdit.IsDisposed)
+            var p = files.Length == 1 ? Docs.FirstOrDefault(d => d.Audio != null && d.Audio.Holds(files[0])) : null;
+            if (p != null) { Activate(p); return; }
+            p = Docs.FirstOrDefault(d => d.Audio != null && d.Audio.Empty) ?? NewAudioTab();
+            Activate(p);
+            if (files.Length > 0) p.Audio.AddFiles(files, false);
+        }
+
+        TuneDoc NewAudioTab()
+        {
+            var pane = new AudioEditPane(scale) { Visible = false };
+            var p = new TuneDoc { Audio = pane };
+            pane.TuneName = () => cur.Title;
+            pane.Changed += delegate { if (p == audioTab) { UpdateTitle(); ShowSelection(); } else docTabs.Invalidate(); };
+            pane.Playing += delegate
             {
-                audioEdit = new AudioEditForm(scale) { Icon = Icon };
-                audioEdit.Playing += delegate
-                {
-                    if (player.Playing || singWait) StopPlayback();
-                    if (track != null) { track.Pause(); UpdateTrackUi(); }
-                };
-                audioEdit.UseAsTrack += f =>
-                {
-                    // il file può essere appena cambiato: si rilegge
-                    trackCache.Remove(f);
-                    if (string.Equals(f, trackPath, StringComparison.OrdinalIgnoreCase)) { trackPath = null; SyncTrackFromText(); }
-                    else OpenAudio(f);
-                    Activate();
-                };
-                audioEdit.Show(this);
+                if (player.Playing || singWait) StopPlayback();
+                if (track != null) { track.Pause(); UpdateTrackUi(); }
+            };
+            pane.UseAsTrack += f =>
+            {
+                LeaveAudio();
+                // il file può essere appena cambiato: si rilegge
+                trackCache.Remove(f);
+                if (string.Equals(f, trackPath, StringComparison.OrdinalIgnoreCase)) { trackPath = null; SyncTrackFromText(); }
+                else OpenAudio(f);
+            };
+            p.Log = NewLog();
+            WelcomeAudio(p);
+            split.Panel1.Controls.Add(pane);   // al posto di spartito, tastiera e testo ABC
+            Docs.Insert(Docs.IndexOf(docTabs.Active) + 1, p);
+            return p;
+        }
+
+        void EnterAudio(TuneDoc p)
+        {
+            if (p == audioTab) return;
+            if (audioTab != null) { audioTab.Audio.Leave_(); audioTab.Audio.Visible = false; audioTab.Input = input.Text; }
+            else
+            {
+                StopPlayback();
+                Commit();
+                cur.Input = input.Text;
+                if (track != null) { track.Pause(); UpdateTrackUi(); }
+                mixerHidden = mixer != null && mixer.Visible;
+                if (mixerHidden) mixer.Hide();
+                // i pulsanti in alto che lavorano sullo spartito
+                foreach (ToolStripItem it in tool.Items)
+                    if (it != bNew && it != bOpen && it != bAudioCut && it != bMore && it != bUpdate && !(it is ToolStripSeparator)) { toolState[it] = it.Enabled; it.Enabled = false; }
             }
-            audioEdit.Activate();
-            if (files != null && files.Length > 0) audioEdit.AddFiles(files, false);
+            audioTab = p;
+            p.Audio.Visible = true;
+            leftSplit.Visible = status.Visible = false;
+            ShowChat(p);
+            ShowSelection();
+            docTabs.Active = p;
+            docTabs.EnsureVisible(p);
+            p.Audio.Enter_();
+            UpdateTitle();
+        }
+
+        // Torna al brano
+        void LeaveAudio()
+        {
+            if (audioTab == null) return;
+            audioTab.Audio.Leave_();
+            leftSplit.Visible = status.Visible = true;
+            audioTab.Audio.Visible = false;
+            audioTab.Input = input.Text;
+            audioTab = null;
+            ShowChat(cur);
+            ShowSelection();
+            foreach (var kv in toolState) kv.Key.Enabled = kv.Value;
+            toolState.Clear();
+            docTabs.Active = cur;
+            docTabs.EnsureVisible(cur);
+            if (mixerHidden) ShowMixer();
+            mixerHidden = false;
+            UpdateTitle();
+        }
+
+        // Un pulsante del brano cambia stato mentre si vede una scheda audio: vale quando si torna allo spartito
+        void SetTool(ToolStripItem it, bool on) { if (toolState.ContainsKey(it)) toolState[it] = on; else it.Enabled = on; }
+
+        // then: cosa rifare quando il montaggio è salvato
+        bool CloseAudio(TuneDoc p, Action then)
+        {
+            if (p.Audio.Modified && !p.Audio.Discard) Activate(p);
+            if (!p.Audio.CanClose(then ?? (() => CloseTab(p)))) return false;
+            int i = Docs.IndexOf(p);
+            if (p == audioTab) Activate(Docs[i + 1 < Docs.Count ? i + 1 : i - 1]);   // almeno un brano c'è sempre
+            Docs.Remove(p);
+            if (p.AiCancel != null) p.AiCancel.Cancel();
+            split.Panel1.Controls.Remove(p.Audio);
+            p.Audio.Dispose();
+            p.Log.Dispose();
+            docTabs.Invalidate();
+            return true;
+        }
+
+        // File scelti o trascinati: in una scheda audio le registrazioni si aggiungono al montaggio
+        void OpenFiles(string[] files)
+        {
+            var audio = audioTab == null ? new string[0] : files.Where(f => AudioDecoder.IsAudio(f)).ToArray();
+            if (audio.Length > 0) audioTab.Audio.AddFiles(audio, false);
+            foreach (var f in files.Except(audio).ToList()) OpenFile(f);
         }
     }
 }

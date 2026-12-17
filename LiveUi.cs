@@ -323,7 +323,7 @@ namespace CorbolMusic
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            if (Typing || e.Modifiers != Keys.None || !livePanel.Visible) return;
+            if (audioTab != null || Typing || e.Modifiers != Keys.None || !livePanel.Visible) return;
             int i = Array.IndexOf(PcKeys, e.KeyCode);
             if (i >= 0)
             {

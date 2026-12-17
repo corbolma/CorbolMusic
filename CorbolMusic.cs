@@ -116,7 +116,7 @@ namespace CorbolMusic
                 Console.WriteLine("samples=" + m.Tracker.Samples + " frames=" + m.Count + " peak=" + m.Tracker.Peak.ToString("0.0000") + " offsetMs=" + m.Tracker.MsOffset.ToString("0.0") + " notes=" + m.Snapshot(3000).Count);
                 return 0;
             }
-            if (args.Length > 0 && (args[0] == "/render" || args[0] == "/check" || args[0] == "/midi" || args[0] == "/ask" || args[0] == "/wav" || args[0] == "/play" || args[0] == "/rectest" || args[0] == "/pdf" || args[0] == "/png" || args[0] == "/musicxml" || args[0] == "/hum" || args[0] == "/edit" || args[0] == "/bars" || args[0] == "/section" || args[0] == "/asksection" || args[0] == "/lessontest" || args[0] == "/pianotest" || args[0] == "/import" || args[0] == "/decode" || args[0] == "/audiojoin"))
+            if (args.Length > 0 && (args[0] == "/render" || args[0] == "/check" || args[0] == "/midi" || args[0] == "/ask" || args[0] == "/wav" || args[0] == "/play" || args[0] == "/rectest" || args[0] == "/pdf" || args[0] == "/png" || args[0] == "/musicxml" || args[0] == "/hum" || args[0] == "/edit" || args[0] == "/bars" || args[0] == "/section" || args[0] == "/asksection" || args[0] == "/lessontest" || args[0] == "/pianotest" || args[0] == "/import" || args[0] == "/decode" || args[0] == "/audiojoin" || args[0] == "/audioinfo" || args[0] == "/audioplan" || args[0] == "/audioask"))
                 return CommandLine(args);
 
             try { SetProcessDPIAware(); } catch { }
@@ -201,6 +201,7 @@ namespace CorbolMusic
                     return it.Errors.Count > 0 ? 3 : 0;
                 }
                 if (args[0] == "/audiojoin") return AudioDoc.CliJoin(args);
+                if (args[0].StartsWith("/audio")) return AudioPlan.Cli(args);
                 if (args[0] == "/decode")
                 {
                     // /decode in.mp3 out.wav [velocità%] [da secondi] [durata secondi] : base audio decodificata e rallentata
@@ -637,8 +638,8 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
         List<string> versions { get { return cur.Versions; } }
         int version { get { return cur.Version; } set { cur.Version = value; } }
         List<AiMessage> convo { get { return cur.Convo; } }
-        RichTextBox log { get { return cur.Log; } }
-        bool Busy { get { return cur.AiCancel != null; } }
+        RichTextBox log { get { return shown.Log; } }       // il pannello dell'assistente è quello della scheda che si vede
+        bool Busy { get { return shown.AiCancel != null; } }
 
         int S(int v) { return (int)Math.Round(v * scale); }
 
@@ -743,7 +744,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             DragDrop += (s, e) =>
             {
                 var files = e.Data.GetData(DataFormats.FileDrop) as string[];
-                if (files != null) foreach (var f in files) OpenFile(f);   // ognuno nella sua scheda
+                if (files != null) OpenFiles(files);   // ognuno nella sua scheda
             };
 
             ApplyTexts();
@@ -963,6 +964,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
 
         void LoadText(string text, string file, bool asSaved)
         {
+            LeaveAudio();
             StopPlayback();
             loading = true;
             editor.Text = text.Replace("\r\n", "\n").Replace("\n", "\r\n");
@@ -1063,8 +1065,8 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             if (mixer != null && mixer.Visible) mixer.SetVoices(tune);
             if (lessonOn) { if (lessonRunning) LessonStopRun(); FillLessonHands(); UpdateBarMap(); }
             SyncTrackFromText();
-            bUndo.Enabled = true;
-            bRedo.Enabled = version < versions.Count - 1;
+            SetTool(bUndo, true);
+            SetTool(bRedo, version < versions.Count - 1);
         }
 
         // ---------- mixer ----------
@@ -1141,6 +1143,12 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
 
         void UpdateTitle()
         {
+            if (audioTab != null)
+            {
+                Text = (audioTab.Modified ? "• " : "") + audioTab.Title + " - " + L.T("Taglia e unisci audio", "Cut and join audio") + " - CorbolMusic";
+                docTabs.Invalidate();
+                return;
+            }
             string name = path != null ? Path.GetFileName(path) : tune != null && tune.Title.Length > 0 ? tune.Title : L.T("Senza titolo", "Untitled");
             Text = (Modified ? "• " : "") + name + " - CorbolMusic";
             docTabs.Invalidate();
@@ -1168,7 +1176,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             if (!cur.Untouched)
             {
                 var p = NewTabDoc();
-                Docs.Insert(Docs.IndexOf(cur) + 1, p);
+                Docs.Insert(Docs.IndexOf(docTabs.Active) + 1, p);
                 Activate(p);
             }
             LoadText(abc.Trim() + "\n", null, false);
@@ -1177,7 +1185,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
         void NewTune()
         {
             var p = NewTabDoc();
-            Docs.Insert(Docs.IndexOf(cur) + 1, p);
+            Docs.Insert(Docs.IndexOf(docTabs.Active) + 1, p);
             Activate(p);
             LoadText("X:1\nT:" + L.T("Nuovo brano", "New tune") + "\nM:4/4\nL:1/8\nQ:1/4=100\nK:C\n", null, true);
             input.Focus();
@@ -1198,7 +1206,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
                 Multiselect = true
             })
                 if (d.ShowDialog(this) == DialogResult.OK)
-                    foreach (var f in d.FileNames) OpenFile(f);
+                    OpenFiles(d.FileNames);
         }
 
         // Apre il file in una scheda: quella dove è già aperto, quella attiva se non è stata toccata, altrimenti una nuova
@@ -1215,7 +1223,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
                 if (!cur.Untouched)
                 {
                     var p = NewTabDoc();
-                    Docs.Insert(Docs.IndexOf(cur) + 1, p);
+                    Docs.Insert(Docs.IndexOf(docTabs.Active) + 1, p);
                     Activate(p);
                 }
                 LoadText(text, full, true);
@@ -1247,15 +1255,37 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             int n = 1;
             while (Docs.Any(x => x.FilePath == null && x.UntitledNo == n)) n++;
             var d = new TuneDoc { UntitledNo = n };
-            d.Log = new RichTextBox { ReadOnly = true, BorderStyle = BorderStyle.None, BackColor = Color.FromArgb(248, 248, 248), Font = new Font("Segoe UI", 9.5f), DetectUrls = false };
+            d.Log = NewLog();
             Welcome(d);
             return d;
+        }
+
+        static RichTextBox NewLog()
+        {
+            return new RichTextBox { ReadOnly = true, BorderStyle = BorderStyle.None, BackColor = Color.FromArgb(248, 248, 248), Font = new Font("Segoe UI", 9.5f), DetectUrls = false };
+        }
+
+        // Il pannello a destra passa alla conversazione di p, con la richiesta che si stava scrivendo
+        void ShowChat(TuneDoc p)
+        {
+            foreach (var old in side.Controls.OfType<RichTextBox>().ToList()) side.Controls.Remove(old);
+            side.Controls.Add(p.Log);
+            LayoutSide();
+            p.Log.SelectionStart = p.Log.TextLength;
+            p.Log.ScrollToCaret();
+            input.Text = p.Input;
+            input.SelectionStart = input.TextLength;
+            UpdateSendButton();
+            ShowProvider();
         }
 
         // Passa alla scheda p. La riproduzione si ferma (una registrazione in corso finisce nella scheda dove è partita).
         void Activate(TuneDoc p)
         {
-            if (p == cur || !Docs.Contains(p)) return;
+            if (!Docs.Contains(p)) return;
+            if (p.Audio != null) { EnterAudio(p); return; }
+            LeaveAudio();
+            if (p == cur) return;
             StopPlayback();
             if (Docs.Contains(cur))
             {
@@ -1271,34 +1301,30 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             cur = p;
             docTabs.Active = p;
             docTabs.EnsureVisible(p);
-            foreach (var old in side.Controls.OfType<RichTextBox>().ToList()) side.Controls.Remove(old);
-            side.Controls.Add(p.Log);
-            LayoutSide();
-            p.Log.SelectionStart = p.Log.TextLength;
-            p.Log.ScrollToCaret();
             loading = true;
             editor.Text = p.Text;
             loading = false;
             editor.SelectionStart = 0;
             editor.ScrollToCaret();
-            input.Text = p.Input;
-            input.SelectionStart = input.TextLength;
+            ShowChat(p);
             Reparse();
             UpdateTitle();
-            UpdateSendButton();
-            ShowProvider();
         }
 
         // Chiude la scheda chiedendo di salvare se serve. false = l'utente ha annullato
-        bool CloseTab(TuneDoc p)
+        // (o sta salvando un montaggio audio: alla fine si richiama then, o di nuovo la chiusura)
+        bool CloseTab(TuneDoc p, Action then = null)
         {
             if (!Docs.Contains(p)) return true;
+            var audio = audioTab;
             if (p.AiCancel != null)
             {
                 Activate(p);
-                if (MessageBox.Show(this, L.T("L'assistente sta ancora componendo per questo brano. Fermarlo e chiudere la scheda?", "The assistant is still composing for this tune. Stop it and close the tab?"),
+                if (MessageBox.Show(this, p.Audio != null ? L.T("L'assistente sta ancora lavorando su questo montaggio. Fermarlo e chiudere la scheda?", "The assistant is still working on this edit. Stop it and close the tab?")
+                                    : L.T("L'assistente sta ancora componendo per questo brano. Fermarlo e chiudere la scheda?", "The assistant is still composing for this tune. Stop it and close the tab?"),
                                     "CorbolMusic", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return false;
             }
+            if (p.Audio != null) return CloseAudio(p, then);
             if (p == cur) p.Text = editor.Text;
             if (p.Modified)
             {
@@ -1307,13 +1333,14 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             }
             if (p.AiCancel != null) p.AiCancel.Cancel();
             int i = Docs.IndexOf(p);
-            if (Docs.Count == 1)
+            if (Docs.Count(d => d.Audio == null) == 1)
             {
-                // l'ultima scheda non sparisce: ne resta una con un brano nuovo
+                // l'ultimo brano non sparisce: ne resta uno nuovo
                 NewTune();
             }
-            else if (p == cur) Activate(Docs[i + 1 < Docs.Count ? i + 1 : i - 1]);
+            else if (p == cur) Activate(Docs.Skip(i + 1).Concat(Docs.Take(i).Reverse()).First(d => d.Audio == null));
             Docs.Remove(p);
+            if (audio != null) Activate(audio);   // si guardava una scheda audio: ci si resta
             p.Log.Dispose();
             docTabs.Invalidate();
             return true;
@@ -1321,18 +1348,28 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
 
         void CloseMany(List<TuneDoc> list)
         {
-            foreach (var p in list) if (!CloseTab(p)) break;
+            foreach (var p in list) if (!CloseTab(p, () => CloseMany(list))) break;
         }
 
         // Alla chiusura: per ogni brano modificato chiede se salvarlo. false = l'utente ha annullato
         bool ConfirmAll()
         {
             cur.Text = editor.Text;
+            var audio = Docs.Where(d => d.Audio != null).ToList();
+            foreach (var d in audio)
+            {
+                if (d.Modified && !d.Audio.Discard) Activate(d);
+                if (d.Audio.CanClose(Close)) continue;   // se lo sta salvando, alla fine si chiude
+                if (!d.Audio.Saving) foreach (var o in audio) o.Audio.Discard = false;
+                return false;
+            }
             foreach (var d in Docs.ToList())
             {
-                if (!d.Modified) continue;
+                if (d.Audio != null || !d.Modified) continue;
                 Activate(d);
-                if (!ConfirmDiscard()) return false;
+                if (ConfirmDiscard()) continue;
+                foreach (var o in audio) o.Audio.Discard = false;
+                return false;
             }
             return true;
         }
@@ -1340,7 +1377,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
         void NextTab(int step)
         {
             if (Docs.Count < 2) return;
-            Activate(Docs[(Docs.IndexOf(cur) + step + Docs.Count) % Docs.Count]);
+            Activate(Docs[(Docs.IndexOf(docTabs.Active) + step + Docs.Count) % Docs.Count]);
         }
 
         static ToolStripMenuItem TabItem(string text, EventHandler click, string keys = null)
@@ -1367,16 +1404,17 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             closeRight.Enabled = i < Docs.Count - 1;
             var others = TabItem(L.T("Chiudi le altre schede", "Close other tabs"), delegate { CloseMany(Docs.Where(x => x != p).ToList()); });
             others.Enabled = Docs.Count > 1;
-            var copy = TabItem(L.T("Copia percorso", "Copy path"), delegate { try { Clipboard.SetText(p.FilePath); } catch { } });
-            var folder = TabItem(L.T("Apri la cartella del file", "Open containing folder"), delegate { try { Process.Start("explorer.exe", "/select,\"" + p.FilePath + "\""); } catch { } });
-            copy.Enabled = folder.Enabled = p.FilePath != null;
+            var copy = TabItem(L.T("Copia percorso", "Copy path"), delegate { try { Clipboard.SetText(p.File); } catch { } });
+            var folder = TabItem(L.T("Apri la cartella del file", "Open containing folder"), delegate { try { Process.Start("explorer.exe", "/select,\"" + p.File + "\""); } catch { } });
+            copy.Enabled = folder.Enabled = p.File != null;
             tabMenu.Items.AddRange(new ToolStripItem[]
             {
                 TabItem(L.T("Chiudi", "Close"), delegate { CloseTab(p); }, "Ctrl+W"),
                 others, closeRight, new ToolStripSeparator(),
                 TabItem(L.T("Nuovo brano", "New tune"), delegate { NewTune(); }, "Ctrl+N"),
-                new ToolStripSeparator(), copy, folder, SendToMenu(p)
+                new ToolStripSeparator(), copy, folder
             });
+            if (p.Audio == null) tabMenu.Items.Add(SendToMenu(p));
             tabMenu.Show(docTabs, pt);
         }
 
@@ -1387,7 +1425,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             {
                 var p = d;
                 var mi = TabItem((d.Modified ? "• " : "") + d.Title.Replace("&", "&&"), delegate { Activate(p); });
-                mi.Checked = d == cur;
+                mi.Checked = d == docTabs.Active;
                 listMenu.Items.Add(mi);
             }
             listMenu.Show(docTabs, docTabs.ListMenuLocation, ToolStripDropDownDirection.BelowLeft);
@@ -1533,7 +1571,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             }
             var tl = timeline ?? Timeline.Build(tune);
             var sung = Canto.Plan(tl);
-            bExport.Enabled = false;
+            SetTool(bExport, false);
             sInfo.Text = L.T("Creo il file audio...", "Rendering audio...");
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -1553,7 +1591,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
                 {
                     BeginInvoke((Action)delegate
                     {
-                        bExport.Enabled = true;
+                        SetTool(bExport, true);
                         if (err != null) { sInfo.Text = ""; MessageBox.Show(this, err, "CorbolMusic", MessageBoxButtons.OK, MessageBoxIcon.Error); }
                         else sInfo.Text = L.F("Esportato: {0}", "Exported: {0}", Path.GetFileName(file)) + (noSing != null ? " - " + SingError(noSing) : "");
                     });
@@ -1843,10 +1881,17 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
             switch (keyData)
             {
                 case Keys.Control | Keys.N: NewTune(); return true;
-                case Keys.Control | Keys.O: OpenDialog(); return true;
-                case Keys.Control | Keys.W: case Keys.Control | Keys.F4: CloseTab(cur); return true;
+                case Keys.Control | Keys.W: case Keys.Control | Keys.F4: CloseTab(docTabs.Active); return true;
                 case Keys.Control | Keys.Tab: case Keys.Control | Keys.PageDown: NextTab(1); return true;
                 case Keys.Control | Keys.Shift | Keys.Tab: case Keys.Control | Keys.PageUp: NextTab(-1); return true;
+            }
+            // scrivendo all'assistente i tasti sono della casella, tranne aprire e salvare
+            if (audioTab != null && (input.Focused || log.Focused) && keyData != (Keys.Control | Keys.S) && keyData != (Keys.Control | Keys.Shift | Keys.S) && keyData != (Keys.Control | Keys.O))
+                return base.ProcessCmdKey(ref msg, keyData);
+            if (audioTab != null) return audioTab.Audio.Command(keyData) || base.ProcessCmdKey(ref msg, keyData);
+            switch (keyData)
+            {
+                case Keys.Control | Keys.O: OpenDialog(); return true;
                 case Keys.Control | Keys.S: Save(false); return true;
                 case Keys.Control | Keys.Shift | Keys.S: Save(true); return true;
                 case Keys.Control | Keys.E: ExportMidi(); return true;
@@ -1898,7 +1943,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
         // Servizio e account; con l'assistente al lavoro per la scheda attiva, anche cosa sta facendo
         void ShowProvider()
         {
-            lProvider.Text = AiSettings.Describe() + (cur.AiStatus != null ? " · " + cur.AiStatus : "");
+            lProvider.Text = AiSettings.Describe() + (shown.AiStatus != null ? " · " + shown.AiStatus : "");
             bool web = AiSettings.WebActive;
             if (web && webDot.Image == null) webDot.Image = AiWeb.Dot(S(10));
             webDot.Visible = web;
@@ -1933,7 +1978,7 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
         // delle "schede" in generale), finché ci sta. Così l'assistente può riprendere temi o voci da altri brani.
         string OtherTabs(TuneDoc p, string request)
         {
-            var others = Docs.Where(o => o != p).ToList();
+            var others = Docs.Where(o => o != p && o.Audio == null).ToList();
             if (others.Count == 0) return "";
             var sb = new StringBuilder("\n\nOther open tabs: ");
             sb.Append(string.Join(", ", others.Select(o => "\"" + o.Title + "\"" + (o.Text.Trim().Length == 0 ? " (empty)" : "")))).Append('.');
@@ -1971,9 +2016,10 @@ C,4 E,4 | G,,4 D,4 | A,,4 D,4 | G,,8 |]
 
         void SendOrStop()
         {
-            if (Busy) { cur.AiCancel.Cancel(); return; }
+            if (Busy) { shown.AiCancel.Cancel(); return; }
             string text = input.Text.Trim();
             if (text.Length == 0) return;
+            if (audioTab != null) { SendAudio(text); return; }   // AudioAi.cs
             string missing;
             var provider = AiSettings.Create(out missing);
             if (provider == null)

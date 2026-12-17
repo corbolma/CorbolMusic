@@ -25,16 +25,19 @@ namespace CorbolMusic
         public string AiStatus;              // "sto componendo...", "correggo le battute...", o null
         public string TuneTitle = "";        // T: del brano, per il nome della scheda
         public int UntitledNo;
+        public AudioEditPane Audio;          // scheda "Taglia e unisci audio" al posto di un brano: il resto è vuoto (AudioEdit.cs), tranne la conversazione
 
-        public bool Modified { get { return Text != SavedText; } }
-        public bool Busy { get { return AiCancel != null; } }
+        public bool Modified { get { return Audio != null ? Audio.Modified : Text != SavedText; } }
+        public bool Busy { get { return AiCancel != null || (Audio != null && Audio.Working); } }
         // scheda appena aperta e non toccata: un file aperto la riusa invece di crearne un'altra
-        public bool Untouched { get { return FilePath == null && !Modified && Versions.Count <= 1 && Convo.Count == 0 && !Busy; } }
+        public bool Untouched { get { return Audio == null && FilePath == null && !Modified && Versions.Count <= 1 && Convo.Count == 0 && !Busy; } }
 
+        public string File { get { return Audio != null ? Audio.SavedPath : FilePath; } }
         public string Title
         {
             get
             {
+                if (Audio != null) return Audio.Title;
                 if (FilePath != null) return System.IO.Path.GetFileNameWithoutExtension(FilePath);
                 if (TuneTitle.Length > 0) return TuneTitle;
                 return L.T("Senza titolo", "Untitled") + (UntitledNo > 1 ? " " + UntitledNo : "");
@@ -75,6 +78,8 @@ namespace CorbolMusic
 
         int S(float v) { return (int)Math.Round(v * scale); }
 
+        Bitmap scissors;   // segna le schede audio
+
         void Layout_()
         {
             rects.Clear();
@@ -84,7 +89,7 @@ namespace CorbolMusic
             int total = 0;
             foreach (var d in Docs)
             {
-                int w = TextRenderer.MeasureText(d.Title, Font).Width + S(48);
+                int w = TextRenderer.MeasureText(d.Title, Font).Width + S(48) + (d.Audio != null ? S(20) : 0);
                 w = Math.Max(S(90), Math.Min(S(240), w));
                 widths.Add(w); total += w;
             }
@@ -146,7 +151,13 @@ namespace CorbolMusic
                     using (var p = new Pen(Border)) g.DrawLine(p, r.Right - 1, r.Top + S(8), r.Right - 1, r.Bottom - S(8));
 
                 var cr = CloseRect(r);
-                var tr = new Rectangle(r.X + S(12), r.Y, cr.Left - r.X - S(14), r.Height);
+                int ic = d.Audio != null ? S(20) : 0;
+                if (ic > 0)
+                {
+                    if (scissors == null) scissors = Glyphs.Make('\uE8C6', S(16), Color.FromArgb(124, 58, 237));
+                    g.DrawImage(scissors, r.X + S(10), r.Y + (r.Height - scissors.Height) / 2);
+                }
+                var tr = new Rectangle(r.X + S(12) + ic, r.Y, cr.Left - r.X - S(14) - ic, r.Height);
                 TextRenderer.DrawText(g, d.Title, Font, tr, act ? Text_ : TextDim,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
 
@@ -248,7 +259,7 @@ namespace CorbolMusic
             if (hi != tipIndex)
             {
                 tipIndex = hi;
-                string t = hi >= 0 ? (Docs[hi].FilePath ?? Docs[hi].Title) : hp ? L.T("Nuova scheda (Ctrl+N)", "New tab (Ctrl+N)") : null;
+                string t = hi >= 0 ? (Docs[hi].File ?? Docs[hi].Title) : hp ? L.T("Nuova scheda (Ctrl+N)", "New tab (Ctrl+N)") : null;
                 tip.SetToolTip(this, t);
             }
         }

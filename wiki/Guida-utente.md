@@ -87,11 +87,14 @@ Quello che suoni si sente subito con lo strumento scelto. **Registra** (R) parte
 Una barra sopra lo spartito con la forma d'onda. ▶ la suona; la **velocità** va dal 50% al 120% senza cambiare l'intonazione; trascinando sulla forma d'onda scegli un tratto **A-B** da ripetere. Per suonarla insieme allo spartito premi **⌖ Battuta 1** sull'attacco del brano (la freccia regola di ±20/100 ms): con **🔗 Segui lo spartito** la base parte con *Suona* e con la lezione «A tempo». Il tempo ♩ del brano deve essere quello della registrazione. La decodifica usa Media Foundation di Windows.
 
 ## Tagliare e unire audio (MP3)
-Pulsante **✂ Taglia audio** nella barra in alto, oppure le forbici sulla barra della base audio. Trascina nella finestra uno o più file (`.mp3`, `.m4a`, `.wav`...): si mettono uno dopo l'altro, in ordine di nome.
+Pulsante **✂ Taglia audio** nella barra in alto, oppure le forbici sulla barra della base audio: si apre una **scheda** con le forbici, accanto a quelle dei brani. Trascinaci uno o più file (`.mp3`, `.m4a`, `.wav`...): si mettono uno dopo l'altro, in ordine di nome. Puoi avere più montaggi aperti e copiare da uno all'altro; con **Ctrl+Tab** torni allo spartito. I montaggi non si riaprono da soli alla prossima volta: alla chiusura CorbolMusic chiede se salvarli.
 
 | Tasti | Azione |
 |---|---|
-| trascina sulla forma d'onda | seleziona un tratto (Maiusc+clic lo allunga, doppio clic prende tutto il pezzo tra due tagli) |
+| trascina sulla forma d'onda | seleziona un tratto (Maiusc+clic lo allunga, doppio clic prende tutta la parte tra due tagli) |
+| S | **divide** la traccia dove c'è la linea, senza togliere niente; con un tratto selezionato divide ai suoi bordi; durante l'ascolto divide nel punto che senti |
+| clic sul numero di una parte | la seleziona (Maiusc+clic: anche quelle in mezzo) |
+| Pag↓ / Pag↑ | parte seguente / precedente |
 | Spazio | ascolta la selezione, o dal cursore in poi |
 | ← / → | indietro / avanti di un passo: un fotogramma (1/25 di secondo), o quello scelto tra i pulsanti ◀ ▶ (da 1 millesimo a 5 secondi); durante l'ascolto si ferma e parte da lì |
 | Ctrl+← / Ctrl+→ | 10 passi |
@@ -103,9 +106,22 @@ Pulsante **✂ Taglia audio** nella barra in alto, oppure le forbici sulla barra
 | rotella, Maiusc+rotella | ingrandisce, scorre |
 | Ctrl+S / Ctrl+Maiusc+S | salva / salva con nome, in MP3 (256 kbps) o WAV |
 
+### Con l'assistente
+Nella scheda audio il pannello a destra lavora sul montaggio: scrivi o detta la richiesta e il risultato compare sulla forma d'onda. **Un solo Ctrl+Z** annulla tutta la modifica.
+- *«togli il silenzio all'inizio e alla fine»*
+- *«taglia da 1:20 a 1:45 e metti una dissolvenza in uscita di 3 secondi»*
+- *«sposta questo pezzo in fondo»*, con un tratto selezionato
+- *«fai una versione da 60 secondi»*
+- *«dividi dove ci sono le pause»*, *«togli la parte 2»*
+
+L'assistente **non sente la musica**: riceve solo nomi dei file, durata, tagli, selezione, silenzi e volume nel tempo, calcolati sul PC. L'audio non viene inviato. Per togliere un ritornello o una parola, selezionala tu o scrivi i tempi. Se cambi il montaggio mentre sta lavorando, la sua modifica non viene applicata: chiedila di nuovo.
+
+### Da sapere
 - **Dissolvenze e volume**: in entrata e in uscita (senza selezione: i primi o gli ultimi 3 secondi), più forte, più piano, al massimo senza distorcere.
-- Le linee arancioni sono i punti di taglio: lì c'è sempre una dissolvenza incrociata di pochi millisecondi, per non sentire "clic".
+- Le linee arancioni separano le **parti**, numerate sopra la forma d'onda. Il tasto destro su un tratto selezionato può togliere le divisioni.
+- Nei punti di taglio c'è sempre una dissolvenza incrociata di pochi millisecondi, per non sentire "clic".
 - Le registrazioni originali non cambiano mai: si salva in un file nuovo. L'MP3 viene ricodificato, con una perdita di qualità minima; per non perdere niente salva in WAV.
+- **Salva → Salva ogni parte in un file**: dopo aver diviso la traccia, scegli un nome (per esempio `concerto`) e crea `concerto-1.mp3`, `concerto-2.mp3`..., in MP3 o WAV.
 - **Salva → Salva e usa come base del brano** mette il risultato sopra lo spartito. Ogni registrazione può durare al massimo 30 minuti.
 
 ## Esportare
